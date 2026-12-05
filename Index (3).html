@@ -1,0 +1,2642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RESUMÉ — Professional Resume Builder</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, Manrope, Playfair Display, JetBrains Mono, Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&family=Manrope:wght@400;500;600;700;800&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- html2canvas & jsPDF for crisp, reliable A4 PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Manrope', 'sans-serif'],
+            display: ['Manrope', 'Inter', 'sans-serif'],
+            serif: ['Playfair Display', 'Georgia', 'serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+            jakarta: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            ink: '#111111',
+            canvas: '#F7F7F7',
+            muted: '#A3A3A3',
+            subtle: '#E5E5E5',
+          },
+          borderRadius: {
+            'card': '12px',
+            'btn': '10px',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Custom minimalist scrollbars & A4 Paper rendering rules */
+    body {
+      background-color: #F7F7F7;
+      color: #111111;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D4D4D4;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A3A3A3;
+    }
+
+    /* Exact A4 Dimensions: 210mm x 297mm (794px x 1123px at 96dpi) */
+    .a4-sheet {
+      width: 794px;
+      min-height: 1123px;
+      background: #FFFFFF;
+      color: #111111;
+      box-shadow: 0 20px 50px rgba(17, 17, 17, 0.08), 0 1px 3px rgba(17, 17, 17, 0.06);
+      transform-origin: top center;
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Print optimization */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 210mm;
+        min-height: 297mm;
+        box-shadow: none !important;
+        transform: none !important;
+      }
+    }
+
+    /* Subtle grid background for workspace */
+    .workspace-dots {
+      background-color: #F2F2F2;
+      background-image: radial-gradient(#D4D4D4 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* Smooth transitions */
+    .fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-[#111111] selection:text-white">
+
+  <!-- Toast Notification Container (Replaces alert/confirm) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Confirmation Modal Container -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-[14px] border border-neutral-200 max-w-md w-full p-6 shadow-2xl fade-in">
+      <div class="flex items-start gap-3">
+        <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center shrink-0 text-[#111111]">
+          <i data-lucide="alert-circle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-title" class="text-base font-semibold text-[#111111]">Confirm Action</h3>
+          <p id="confirm-message" class="text-sm text-neutral-500 mt-1">Are you sure you want to proceed?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2.5 mt-6">
+        <button id="confirm-cancel" class="px-4 py-2 text-sm font-medium text-neutral-700 bg-neutral-100 hover:bg-neutral-200 rounded-[10px] transition">Cancel</button>
+        <button id="confirm-ok" class="px-4 py-2 text-sm font-medium text-white bg-[#111111] hover:bg-neutral-800 rounded-[10px] transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Writing Assistant & ATS Checker Modal -->
+  <div id="ai-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/40 backdrop-blur-xs p-4">
+    <div class="bg-white rounded-[14px] border border-neutral-200 max-w-xl w-full p-6 shadow-2xl fade-in max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-neutral-100 pb-4">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-[10px] bg-[#111111] text-white flex items-center justify-center">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 id="ai-modal-title" class="text-base font-bold text-[#111111]">ATS Readiness & AI Optimizer</h3>
+            <p id="ai-modal-subtitle" class="text-xs text-neutral-500">Instant analysis & executive phrasing suggestions</p>
+          </div>
+        </div>
+        <button onclick="closeAIModal()" class="p-2 rounded-[10px] text-neutral-400 hover:text-[#111111] hover:bg-neutral-100 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="ai-modal-body" class="py-4 overflow-y-auto space-y-4 text-sm"></div>
+      <div class="pt-3 border-t border-neutral-100 flex justify-end gap-2">
+        <button onclick="closeAIModal()" class="px-4 py-2 text-sm font-medium bg-[#111111] text-white rounded-[10px] hover:bg-neutral-800 transition">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Global Navigation (Hidden in Full Editor Mode on Desktop for focused workspace) -->
+  <header id="global-navbar" class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-neutral-200/80">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <!-- Brand Logo -->
+      <button onclick="navigateTo('landing')" class="flex items-center gap-2.5 group focus:outline-none">
+        <div class="w-8 h-8 rounded-[9px] bg-[#111111] text-white flex items-center justify-center font-display font-extrabold text-sm tracking-tighter group-hover:scale-105 transition">
+          R.
+        </div>
+        <span class="font-display font-extrabold text-lg tracking-tight text-[#111111]">RESUMÉ</span>
+        <span class="hidden sm:inline-block text-[11px] font-medium px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-500 border border-neutral-200/70">v1.0</span>
+      </button>
+
+      <!-- Navigation Links -->
+      <nav class="hidden md:flex items-center gap-1 bg-neutral-100/80 p-1 rounded-[12px] border border-neutral-200/60">
+        <button onclick="navigateTo('landing')" data-nav="landing" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Overview</button>
+        <button onclick="navigateTo('dashboard')" data-nav="dashboard" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Dashboard</button>
+        <button onclick="navigateTo('templates')" data-nav="templates" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Templates</button>
+        <button onclick="navigateTo('editor')" data-nav="editor" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Editor</button>
+        <button onclick="navigateTo('export')" data-nav="export" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Export</button>
+        <button onclick="navigateTo('settings')" data-nav="settings" class="nav-pill px-3.5 py-1.5 rounded-[9px] text-xs font-medium transition">Settings</button>
+      </nav>
+
+      <!-- Primary CTA -->
+      <div class="flex items-center gap-2.5">
+        <button onclick="navigateTo('dashboard')" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] text-xs font-medium text-neutral-700 hover:bg-neutral-100 transition">
+          <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
+          My Resumes
+        </button>
+        <button onclick="createNewResumeAndEdit()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-[10px] text-xs font-semibold bg-[#111111] text-white hover:bg-neutral-800 shadow-xs transition">
+          <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+          Create Resume
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Sub-navigation -->
+    <div class="md:hidden flex items-center gap-1 overflow-x-auto px-4 py-2 border-t border-neutral-100 bg-white">
+      <button onclick="navigateTo('landing')" data-nav="landing" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Overview</button>
+      <button onclick="navigateTo('dashboard')" data-nav="dashboard" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Dashboard</button>
+      <button onclick="navigateTo('templates')" data-nav="templates" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Templates</button>
+      <button onclick="navigateTo('editor')" data-nav="editor" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Editor</button>
+      <button onclick="navigateTo('export')" data-nav="export" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Export</button>
+      <button onclick="navigateTo('settings')" data-nav="settings" class="nav-pill shrink-0 px-3 py-1.5 rounded-[8px] text-xs font-medium">Settings</button>
+    </div>
+  </header>
+
+  <!-- =====================================================================
+       PAGE 01: LANDING PAGE
+  ====================================================================== -->
+  <main id="page-landing" class="page-view flex-1">
+    <!-- Hero Section -->
+    <section class="relative overflow-hidden pt-14 pb-20 sm:pt-20 sm:pb-28 bg-white border-b border-neutral-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid lg:grid-cols-12 gap-12 items-center">
+          <div class="lg:col-span-6 space-y-6">
+            <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-neutral-100 border border-neutral-200 text-xs font-medium text-neutral-700">
+              <span class="w-2 h-2 rounded-full bg-[#111111]"></span>
+              Zero subscriptions • 100% Private Browser Storage • A4 PDF Export
+            </div>
+            <h1 class="font-display font-extrabold text-4xl sm:text-5xl lg:text-[56px] tracking-tight text-[#111111] leading-[1.08]">
+              Your Experience.<br />
+              Your Story.<br />
+              <span class="text-neutral-400">Your Next Opportunity.</span>
+            </h1>
+            <p class="text-base sm:text-lg text-neutral-600 max-w-xl leading-relaxed">
+              Create, customize, and export ATS-ready resumes in minutes. No formatting headaches, no design skills required—just clean Swiss typography and real-time A4 precision.
+            </p>
+            <div class="flex flex-wrap items-center gap-3 pt-2">
+              <button onclick="createNewResumeAndEdit()" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-[12px] bg-[#111111] text-white text-sm font-semibold hover:bg-neutral-800 transition shadow-sm">
+                Build My Resume Free
+                <i data-lucide="arrow-right" class="w-4 h-4"></i>
+              </button>
+              <button onclick="navigateTo('templates')" class="inline-flex items-center gap-2 px-6 py-3.5 rounded-[12px] bg-neutral-100 text-[#111111] text-sm font-semibold hover:bg-neutral-200/80 transition">
+                <i data-lucide="layout-template" class="w-4 h-4"></i>
+                Browse 6 Templates
+              </button>
+            </div>
+            <div class="pt-4 flex flex-wrap items-center gap-6 text-xs text-neutral-500">
+              <span class="flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#111111]"></i> Instant Live Preview</span>
+              <span class="flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#111111]"></i> ATS Score Analyzer</span>
+              <span class="flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-4 h-4 text-[#111111]"></i> Auto-Saved Locally</span>
+            </div>
+          </div>
+
+          <!-- Interactive Mini Preview Showcase -->
+          <div class="lg:col-span-6">
+            <div class="relative rounded-[16px] bg-[#F7F7F7] border border-neutral-200 p-4 sm:p-6 shadow-xl">
+              <div class="flex items-center justify-between mb-4 pb-3 border-b border-neutral-200/80">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-neutral-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-neutral-300"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-neutral-300"></span>
+                  <span class="ml-2 text-xs font-medium text-neutral-500">Live A4 Workspace Preview</span>
+                </div>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-white border border-neutral-200 text-neutral-600">210 × 297 mm</span>
+              </div>
+              <!-- Mock A4 Card -->
+              <div class="bg-white rounded-[10px] border border-neutral-200/80 p-6 shadow-sm space-y-4">
+                <div class="flex justify-between items-start border-b border-neutral-900 pb-4">
+                  <div>
+                    <h3 class="font-display font-bold text-xl tracking-tight text-[#111111]">Aarav Sharma</h3>
+                    <p class="text-xs font-medium text-neutral-500 mt-0.5">Senior Product Designer & Design Systems Lead</p>
+                  </div>
+                  <div class="text-right text-[11px] text-neutral-500 space-y-0.5">
+                    <p>aarav.sharma@design.io</p>
+                    <p>New Delhi, India • linkedin.com/in/aarav</p>
+                  </div>
+                </div>
+                <div>
+                  <p class="text-[10px] font-bold uppercase tracking-widest text-neutral-400 mb-1.5">Experience</p>
+                  <div class="space-y-2.5">
+                    <div>
+                      <div class="flex justify-between text-xs font-semibold">
+                        <span>Lead Product Designer — LinearScale</span>
+                        <span class="text-neutral-500 font-normal">2023 – Present</span>
+                      </div>
+                      <p class="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">Architected multi-brand design tokens reducing UI engineering handoff time by 42% across 14 product squads.</p>
+                    </div>
+                    <div>
+                      <div class="flex justify-between text-xs font-semibold">
+                        <span>Product Designer — StudioKinetix</span>
+                        <span class="text-neutral-500 font-normal">2020 – 2023</span>
+                      </div>
+                      <p class="text-[11px] text-neutral-600 mt-0.5 leading-relaxed">Led end-to-end UX research and prototyping for fintech onboarding flows serving 1.2M active users.</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                  <span class="px-2 py-0.5 rounded bg-neutral-100 text-[10px] font-medium text-neutral-800">Design Systems</span>
+                  <span class="px-2 py-0.5 rounded bg-neutral-100 text-[10px] font-medium text-neutral-800">Figma</span>
+                  <span class="px-2 py-0.5 rounded bg-neutral-100 text-[10px] font-medium text-neutral-800">React & Tailwind</span>
+                  <span class="px-2 py-0.5 rounded bg-neutral-100 text-[10px] font-medium text-neutral-800">User Research</span>
+                </div>
+              </div>
+              <!-- Floating Badge -->
+              <div class="mt-4 flex items-center justify-between bg-[#111111] text-white px-4 py-3 rounded-[12px]">
+                <div class="flex items-center gap-2.5">
+                  <i data-lucide="shield-check" class="w-4 h-4 text-neutral-300"></i>
+                  <span class="text-xs font-medium">ATS Compatibility Score: <strong>98/100</strong></span>
+                </div>
+                <button onclick="navigateTo('editor')" class="text-xs font-semibold underline underline-offset-4 hover:text-neutral-300">Open in Editor →</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features Grid -->
+    <section class="py-16 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="max-w-2xl mb-12">
+        <p class="text-xs font-bold uppercase tracking-widest text-neutral-400 mb-2">Engineered for Clarity</p>
+        <h2 class="font-display font-bold text-2xl sm:text-3xl text-[#111111] tracking-tight">Everything you need to land interviews faster.</h2>
+      </div>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="columns-3" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">Three-Panel Live Editor</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Navigate sections on the left, edit structured forms in the center, and inspect real-time A4 typography on the right.</p>
+        </div>
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="file-check-2" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">6 Recruiter-Approved Templates</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Switch effortlessly between Modern, Classic, Minimalist, Executive, Creative, and strict ATS-Friendly layouts without losing data.</p>
+        </div>
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">AI Bullet Enhancer & ATS Check</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Transform passive job duties into high-impact action-verb achievements and verify ATS readability in one click.</p>
+        </div>
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="download" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">Pixel-Accurate A4 PDF Export</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Export high-resolution, print-ready A4 PDF documents directly in your browser with zero watermarks or paywalls.</p>
+        </div>
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="layers" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">Multiple Resume Versions</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Tailor separate resumes for Product, Engineering, or Freelance roles—duplicate and manage all versions in your dashboard.</p>
+        </div>
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200/80 hover:border-neutral-300 transition">
+          <div class="w-10 h-10 rounded-[10px] bg-neutral-100 flex items-center justify-center mb-4 text-[#111111]">
+            <i data-lucide="lock" class="w-5 h-5"></i>
+          </div>
+          <h3 class="font-semibold text-base text-[#111111]">Local-First Privacy & JSON Backup</h3>
+          <p class="text-sm text-neutral-500 mt-1.5 leading-relaxed">Your career data stays in your browser's local storage with automatic saving, undo/redo history, and JSON import/export.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Target Audience & Testimonials -->
+    <section class="py-16 bg-white border-t border-neutral-200/80">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="grid md:grid-cols-3 gap-6 mb-16">
+          <div class="p-6 rounded-[14px] bg-[#F7F7F7] border border-neutral-200/60">
+            <p class="text-sm text-neutral-700 leading-relaxed">"Switched from a cluttered Canva template to RESUMÉ's ATS-Friendly layout and received 4 interview invites in two weeks."</p>
+            <div class="mt-4 pt-4 border-t border-neutral-200/80 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-[#111111]">Ananya Verma</p>
+                <p class="text-[11px] text-neutral-500">Software Engineer • Bengaluru</p>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 bg-white rounded border border-neutral-200">ATS Template</span>
+            </div>
+          </div>
+          <div class="p-6 rounded-[14px] bg-[#F7F7F7] border border-neutral-200/60">
+            <p class="text-sm text-neutral-700 leading-relaxed">"As a graduating student, I didn't know how to structure my internships and projects. The live preview made it effortless."</p>
+            <div class="mt-4 pt-4 border-t border-neutral-200/80 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-[#111111]">Marcus Chen</p>
+                <p class="text-[11px] text-neutral-500">CS Graduate • Singapore</p>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 bg-white rounded border border-neutral-200">Minimalist</span>
+            </div>
+          </div>
+          <div class="p-6 rounded-[14px] bg-[#F7F7F7] border border-neutral-200/60">
+            <p class="text-sm text-neutral-700 leading-relaxed">"Being able to duplicate my master resume and tailor custom versions for consulting vs. full-time roles is a game changer."</p>
+            <div class="mt-4 pt-4 border-t border-neutral-200/80 flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-[#111111]">Elena Rostova</p>
+                <p class="text-[11px] text-neutral-500">Product Strategist • London</p>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 bg-white rounded border border-neutral-200">Executive</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom CTA -->
+        <div class="rounded-[16px] bg-[#111111] text-white p-8 sm:p-12 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+          <div>
+            <h2 class="font-display font-bold text-2xl sm:text-3xl tracking-tight">Ready to build your standout resume?</h2>
+            <p class="text-sm text-neutral-400 mt-1.5">Start from a curated sample or a clean slate—free forever.</p>
+          </div>
+          <div class="flex flex-wrap gap-3">
+            <button onclick="createNewResumeAndEdit()" class="px-6 py-3 rounded-[10px] bg-white text-[#111111] text-sm font-semibold hover:bg-neutral-100 transition">
+              Start Building Now
+            </button>
+            <button onclick="navigateTo('dashboard')" class="px-6 py-3 rounded-[10px] bg-neutral-800 text-white text-sm font-medium hover:bg-neutral-700 transition">
+              Go to Dashboard
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- =====================================================================
+       PAGE 02: DASHBOARD (Multiple Resumes Management)
+  ====================================================================== -->
+  <section id="page-dashboard" class="page-view hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div>
+        <h1 class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-[#111111]">Resume Dashboard</h1>
+        <p class="text-sm text-neutral-500 mt-1">Manage multiple tailored versions, duplicate profiles, or import JSON backups.</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-white border border-neutral-200 text-xs font-semibold text-neutral-700 hover:bg-neutral-50 transition">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          Import JSON
+          <input type="file" accept=".json" onchange="importResumeJSON(event)" class="hidden" />
+        </label>
+        <button onclick="createNewResumeAndEdit()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          New Resume
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats Summary Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
+      <div class="bg-white p-4 rounded-[12px] border border-neutral-200/80">
+        <p class="text-xs text-neutral-500">Saved Resumes</p>
+        <p id="stat-total-resumes" class="font-display font-bold text-2xl text-[#111111] mt-1">1</p>
+      </div>
+      <div class="bg-white p-4 rounded-[12px] border border-neutral-200/80">
+        <p class="text-xs text-neutral-500">Available Templates</p>
+        <p class="font-display font-bold text-2xl text-[#111111] mt-1">6</p>
+      </div>
+      <div class="bg-white p-4 rounded-[12px] border border-neutral-200/80">
+        <p class="text-xs text-neutral-500">Auto-Save Status</p>
+        <p class="font-display font-bold text-sm text-[#111111] mt-2 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Active (LocalStorage)
+        </p>
+      </div>
+      <div class="bg-white p-4 rounded-[12px] border border-neutral-200/80">
+        <p class="text-xs text-neutral-500">Export Format</p>
+        <p class="font-display font-bold text-sm text-[#111111] mt-2">A4 Standard (210×297mm)</p>
+      </div>
+    </div>
+
+    <!-- Resumes Grid -->
+    <div id="dashboard-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </section>
+
+  <!-- =====================================================================
+       PAGE 04: TEMPLATE GALLERY
+  ====================================================================== -->
+  <section id="page-templates" class="page-view hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+      <div>
+        <h1 class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-[#111111]">Template Gallery</h1>
+        <p class="text-sm text-neutral-500 mt-1">Select a design system. Your existing resume content transfers instantaneously.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-neutral-500">Active Resume:</span>
+        <span id="gallery-active-name" class="text-xs font-semibold px-3 py-1.5 rounded-[8px] bg-white border border-neutral-200 text-[#111111]">Software Engineer Resume</span>
+      </div>
+    </div>
+
+    <div id="template-gallery-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+  </section>
+
+  <!-- =====================================================================
+       PAGE 03 & 05: THREE-PANEL RESUME EDITOR & LIVE A4 PREVIEW
+  ====================================================================== -->
+  <section id="page-editor" class="page-view hidden flex-1 flex flex-col h-[calc(100vh-64px)] overflow-hidden">
+    <!-- Top Editor Toolbar -->
+    <div class="bg-white border-b border-neutral-200 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3">
+        <button onclick="navigateTo('dashboard')" class="p-2 rounded-[9px] text-neutral-500 hover:text-[#111111] hover:bg-neutral-100 transition" title="Back to Dashboard">
+          <i data-lucide="arrow-left" class="w-4 h-4"></i>
+        </button>
+        <div class="flex items-center gap-2">
+          <input id="editor-resume-title" type="text" oninput="updateResumeTitle(this.value)" class="font-display font-bold text-sm sm:text-base text-[#111111] bg-transparent border border-transparent hover:border-neutral-200 focus:border-[#111111] focus:bg-neutral-50 rounded-[8px] px-2 py-1 outline-none w-40 sm:w-56 transition" placeholder="Untitled Resume" />
+          <span id="autosave-indicator" class="hidden sm:inline-flex items-center gap-1 text-[11px] text-neutral-400">
+            <i data-lucide="check" class="w-3 h-3 text-emerald-600"></i> Saved
+          </span>
+        </div>
+      </div>
+
+      <!-- Center Quick Controls: Template, Undo/Redo, ATS Check -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <select id="toolbar-template-select" onchange="changeTemplate(this.value)" class="text-xs font-medium bg-neutral-100 border border-neutral-200/80 rounded-[9px] px-2.5 py-1.5 text-[#111111] outline-none cursor-pointer">
+          <option value="modern">Modern Swiss</option>
+          <option value="minimalist">Minimalist Editorial</option>
+          <option value="classic">Classic Serif</option>
+          <option value="professional">Executive Two-Column</option>
+          <option value="creative">Creative Studio</option>
+          <option value="ats">ATS-Friendly Pure</option>
+        </select>
+
+        <div class="hidden sm:flex items-center bg-neutral-100 rounded-[9px] p-0.5 border border-neutral-200/60">
+          <button id="btn-undo" onclick="undo()" class="p-1.5 rounded-[7px] text-neutral-600 hover:text-[#111111] hover:bg-white disabled:opacity-30 transition" title="Undo">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+          </button>
+          <button id="btn-redo" onclick="redo()" class="p-1.5 rounded-[7px] text-neutral-600 hover:text-[#111111] hover:bg-white disabled:opacity-30 transition" title="Redo">
+            <i data-lucide="redo-2" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+
+        <button onclick="openATSChecker()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] bg-neutral-100 hover:bg-neutral-200/80 text-xs font-semibold text-[#111111] transition" title="Analyze ATS Score">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">ATS Score:</span>
+          <span id="toolbar-ats-score" class="font-mono font-bold">94%</span>
+        </button>
+
+        <button onclick="exportPDF()" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[9px] bg-[#111111] hover:bg-neutral-800 text-white text-xs font-semibold transition shadow-xs">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>Download PDF</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Editor View Switcher (Form vs Preview) -->
+    <div class="lg:hidden flex border-b border-neutral-200 bg-white px-4 py-2 gap-2 shrink-0">
+      <button id="mobile-tab-edit" onclick="setMobileEditorTab('edit')" class="flex-1 py-1.5 rounded-[8px] text-xs font-semibold bg-[#111111] text-white">Edit Content</button>
+      <button id="mobile-tab-preview" onclick="setMobileEditorTab('preview')" class="flex-1 py-1.5 rounded-[8px] text-xs font-semibold bg-neutral-100 text-neutral-700">Live A4 Preview</button>
+    </div>
+
+    <!-- Main 3-Panel Workspace -->
+    <div class="flex-1 flex overflow-hidden">
+      <!-- PANEL 1 (LEFT): Section Navigation & Order -->
+      <aside id="editor-sidebar" class="w-16 sm:w-56 bg-white border-r border-neutral-200 flex flex-col justify-between shrink-0 overflow-y-auto">
+        <div class="p-2 sm:p-3 space-y-1">
+          <p class="hidden sm:block px-2.5 pt-1 pb-2 text-[10px] font-bold uppercase tracking-widest text-neutral-400">Resume Sections</p>
+          <div id="section-nav-list" class="space-y-1"></div>
+        </div>
+
+        <div class="p-2 sm:p-3 border-t border-neutral-100 space-y-1">
+          <button onclick="selectEditorSection('design')" id="nav-sec-design" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-neutral-600 hover:bg-neutral-100 transition">
+            <i data-lucide="palette" class="w-4 h-4 shrink-0"></i>
+            <span class="hidden sm:inline">Design & Typography</span>
+          </button>
+          <button onclick="loadSampleDataPrompt()" class="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium text-neutral-500 hover:text-[#111111] hover:bg-neutral-100 transition">
+            <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
+            <span class="hidden sm:inline">Fill Sample Data</span>
+          </button>
+        </div>
+      </aside>
+
+      <!-- PANEL 2 (CENTER): Structured Forms & Editing Controls -->
+      <div id="editor-form-panel" class="flex-1 lg:max-w-[480px] xl:max-w-[540px] bg-white border-r border-neutral-200 overflow-y-auto p-4 sm:p-6">
+        <div id="editor-form-content" class="space-y-6 pb-12"></div>
+      </div>
+
+      <!-- PANEL 3 (RIGHT): Real-Time A4 Resume Preview -->
+      <div id="editor-preview-panel" class="hidden lg:flex flex-1 workspace-dots flex-col overflow-hidden">
+        <!-- Preview Zoom & Page Controls -->
+        <div class="h-11 bg-white/80 backdrop-blur-xs border-b border-neutral-200/80 px-4 flex items-center justify-between shrink-0">
+          <div class="flex items-center gap-2 text-xs text-neutral-500">
+            <span class="font-medium text-[#111111]">A4 Live Sheet</span>
+            <span>•</span>
+            <span id="preview-template-label" class="capitalize">Modern Swiss</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button onclick="adjustZoom(-0.08)" class="p-1.5 rounded-[7px] hover:bg-neutral-200/70 text-neutral-600" title="Zoom Out">
+              <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="zoom-level-label" class="text-xs font-mono w-12 text-center text-neutral-700">78%</span>
+            <button onclick="adjustZoom(0.08)" class="p-1.5 rounded-[7px] hover:bg-neutral-200/70 text-neutral-600" title="Zoom In">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="fitZoomToContainer()" class="ml-1 px-2 py-1 rounded-[7px] bg-neutral-100 hover:bg-neutral-200 text-[11px] font-medium text-neutral-700">
+              Fit
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable A4 Canvas Wrapper -->
+        <div id="preview-scroll-container" class="flex-1 overflow-auto p-6 sm:p-10 flex justify-center items-start">
+          <div id="a4-scale-wrapper" class="transition-all duration-200">
+            <div id="resume-a4-canvas" class="a4-sheet"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       PAGE 06: DOWNLOAD & EXPORT CENTER
+  ====================================================================== -->
+  <section id="page-export" class="page-view hidden flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="mb-8">
+      <h1 class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-[#111111]">Download & Export</h1>
+      <p class="text-sm text-neutral-500 mt-1">Inspect your final A4 document, verify ATS readiness, and export as PDF or portable JSON.</p>
+    </div>
+
+    <div class="grid lg:grid-cols-12 gap-8 items-start">
+      <div class="lg:col-span-5 space-y-5">
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-neutral-400">Selected Document</span>
+            <span id="export-ats-badge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">ATS Score: 94/100</span>
+          </div>
+          <h2 id="export-doc-title" class="font-display font-bold text-xl text-[#111111]">Software Engineer Resume</h2>
+          <p class="text-xs text-neutral-500">Standard ISO A4 (210mm × 297mm) • High-DPI Vector Text Rendering</p>
+
+          <div class="pt-2 space-y-2.5">
+            <button onclick="exportPDF()" class="w-full py-3 px-4 rounded-[10px] bg-[#111111] hover:bg-neutral-800 text-white text-sm font-semibold flex items-center justify-center gap-2 transition shadow-xs">
+              <i data-lucide="file-down" class="w-4 h-4"></i>
+              Download High-Res PDF
+            </button>
+            <button onclick="window.print()" class="w-full py-2.5 px-4 rounded-[10px] bg-neutral-100 hover:bg-neutral-200 text-[#111111] text-xs font-semibold flex items-center justify-center gap-2 transition">
+              <i data-lucide="printer" class="w-4 h-4"></i>
+              Print / System PDF Dialog
+            </button>
+            <button onclick="exportSingleJSON()" class="w-full py-2.5 px-4 rounded-[10px] bg-white border border-neutral-200 hover:bg-neutral-50 text-neutral-700 text-xs font-semibold flex items-center justify-center gap-2 transition">
+              <i data-lucide="code-2" class="w-4 h-4"></i>
+              Export Resume Data (.JSON)
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white p-6 rounded-[14px] border border-neutral-200 space-y-3">
+          <h3 class="text-sm font-bold text-[#111111]">Pre-Flight Quality Checklist</h3>
+          <div id="export-checklist" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
+
+      <!-- Full Preview Column -->
+      <div class="lg:col-span-7 bg-neutral-200/70 p-4 sm:p-6 rounded-[16px] border border-neutral-200 flex justify-center overflow-x-auto">
+        <div id="export-preview-clone" class="a4-sheet origin-top scale-[0.55] sm:scale-[0.72]" style="margin-bottom: -300px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       PAGE 07: SETTINGS & DATA MANAGEMENT
+  ====================================================================== -->
+  <section id="page-settings" class="page-view hidden flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
+    <div class="mb-8">
+      <h1 class="font-display font-bold text-2xl sm:text-3xl tracking-tight text-[#111111]">Settings & Preferences</h1>
+      <p class="text-sm text-neutral-500 mt-1">Manage default resume settings, local browser storage, and backups.</p>
+    </div>
+
+    <div class="space-y-6">
+      <div class="bg-white p-6 rounded-[14px] border border-neutral-200 space-y-4">
+        <h2 class="font-semibold text-base text-[#111111]">Default Document Preferences</h2>
+        <div class="grid sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-medium text-neutral-600 mb-1.5">Default Template for New Resumes</label>
+            <select id="setting-default-template" onchange="saveAppSettings()" class="w-full rounded-[10px] border border-neutral-200 px-3 py-2 text-sm bg-neutral-50 outline-none focus:border-[#111111]">
+              <option value="modern">Modern Swiss</option>
+              <option value="minimalist">Minimalist Editorial</option>
+              <option value="classic">Classic Serif</option>
+              <option value="professional">Executive Two-Column</option>
+              <option value="creative">Creative Studio</option>
+              <option value="ats">ATS-Friendly Pure</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-neutral-600 mb-1.5">Default Typography</label>
+            <select id="setting-default-font" onchange="saveAppSettings()" class="w-full rounded-[10px] border border-neutral-200 px-3 py-2 text-sm bg-neutral-50 outline-none focus:border-[#111111]">
+              <option value="Inter">Inter (Clean Sans)</option>
+              <option value="Manrope">Manrope (Modern Geometric)</option>
+              <option value="Plus Jakarta Sans">Plus Jakarta Sans</option>
+              <option value="Playfair Display">Playfair Display (Editorial Serif)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white p-6 rounded-[14px] border border-neutral-200 space-y-4">
+        <h2 class="font-semibold text-base text-[#111111]">Backup & Storage Management</h2>
+        <p class="text-xs text-neutral-500 leading-relaxed">
+          All resumes are stored locally in your browser's <code class="bg-neutral-100 px-1.5 py-0.5 rounded">localStorage</code>. Export a full backup JSON file to transfer your resumes across devices.
+        </p>
+        <div class="flex flex-wrap gap-3 pt-1">
+          <button onclick="exportAllResumesJSON()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Download All Resumes Backup (.JSON)
+          </button>
+          <button onclick="resetAllDataPrompt()" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] bg-red-50 text-red-700 border border-red-200 text-xs font-semibold hover:bg-red-100 transition">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+            Reset All Local Data
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hidden Off-Screen Print/PDF Target -->
+  <div id="print-area" class="hidden"></div>
+
+  <!-- =====================================================================
+       APPLICATION STATE, TEMPLATES, ATS ENGINE & PDF EXPORT LOGIC
+  ====================================================================== -->
+  <script>
+    // -------------------------------------------------------------------------
+    // 1. DEFAULT DATA & TEMPLATES METADATA
+    // -------------------------------------------------------------------------
+    const STORAGE_KEY = 'resume_builder_v1_data';
+    const SETTINGS_KEY = 'resume_builder_v1_settings';
+
+    const TEMPLATES = [
+      {
+        id: 'modern',
+        name: 'Modern Swiss',
+        tag: 'Most Popular',
+        desc: 'High-contrast header with crisp structural dividers and clean hierarchy.',
+        atsScore: 96
+      },
+      {
+        id: 'minimalist',
+        name: 'Minimalist Editorial',
+        tag: 'Clean & Airy',
+        desc: 'Generous whitespace, left-aligned section labels, and refined typography.',
+        atsScore: 95
+      },
+      {
+        id: 'classic',
+        name: 'Classic Serif',
+        tag: 'Executive & Academic',
+        desc: 'Traditional centered header with authoritative serif headings and rules.',
+        atsScore: 97
+      },
+      {
+        id: 'professional',
+        name: 'Executive Two-Column',
+        tag: 'Information Dense',
+        desc: 'Asymmetric 32/68 split highlighting skills, certifications, and languages cleanly.',
+        atsScore: 91
+      },
+      {
+        id: 'creative',
+        name: 'Creative Studio',
+        tag: 'Portfolio Ready',
+        desc: 'Bold accent bar, optional profile photo badge, and modern geometric spacing.',
+        atsScore: 90
+      },
+      {
+        id: 'ats',
+        name: 'ATS-Friendly Pure',
+        tag: '100% Parser Safe',
+        desc: 'Single-column linear flow optimized specifically for automated applicant tracking systems.',
+        atsScore: 99
+      }
+    ];
+
+    const ACCENT_COLORS = [
+      { name: 'Obsidian Black', hex: '#111111' },
+      { name: 'Slate Graphite', hex: '#334155' },
+      { name: 'Deep Navy', hex: '#1E3A8A' },
+      { name: 'Forest Emerald', hex: '#065F46' },
+      { name: 'Burgundy Wine', hex: '#7F1D1D' },
+      { name: 'Warm Charcoal', hex: '#44403C' }
+    ];
+
+    const SECTION_META = [
+      { id: 'personal', label: 'Personal Info', icon: 'user' },
+      { id: 'photo', label: 'Profile Photo', icon: 'camera' },
+      { id: 'summary', label: 'Summary', icon: 'align-left' },
+      { id: 'experience', label: 'Experience', icon: 'briefcase' },
+      { id: 'education', label: 'Education', icon: 'graduation-cap' },
+      { id: 'skills', label: 'Skills & Languages', icon: 'cpu' },
+      { id: 'projects', label: 'Projects', icon: 'folder-git-2' },
+      { id: 'certifications', label: 'Awards & Certs', icon: 'award' }
+    ];
+
+    function createSampleResume(id = 'res_' + Date.now(), title = 'Senior Product Designer Resume', template = 'modern') {
+      return {
+        id,
+        title,
+        updatedAt: new Date().toISOString(),
+        template,
+        accentColor: '#111111',
+        fontFamily: 'Inter',
+        fontSize: 'medium', // small, medium, large
+        sectionOrder: ['summary', 'experience', 'projects', 'education', 'skills', 'certifications'],
+        personal: {
+          fullName: 'Aarav Sharma',
+          jobTitle: 'Senior Product Designer & Design Systems Architect',
+          email: 'aarav.sharma@design.io',
+          phone: '+91 98112 44890',
+          location: 'New Delhi, India',
+          linkedin: 'linkedin.com/in/aaravsharma',
+          portfolio: 'aaravsharma.design',
+          photo: '',
+          photoShape: 'rounded', // rounded, circle
+          showPhoto: true
+        },
+        summary: 'Product Designer with 6+ years of experience crafting minimalist SaaS platforms, multi-brand design systems, and high-converting user workflows. Proven track record of bridging design and front-end engineering to accelerate product velocity by 40%.',
+        experience: [
+          {
+            id: 'exp_1',
+            role: 'Lead Product Designer',
+            company: 'LinearScale Technologies',
+            location: 'Bengaluru / Remote',
+            duration: 'Jan 2023 – Present',
+            bullets: '• Architected a unified React & Figma design system adopted across 14 product squads, cutting UI engineering handoff time by 42%.\n• Redesigned the enterprise analytics workspace, lifting weekly active retention from 64% to 81%.\n• Mentored a team of 5 product designers and established weekly design critique rituals.'
+          },
+          {
+            id: 'exp_2',
+            role: 'Product Designer',
+            company: 'StudioKinetix FinTech',
+            location: 'Mumbai, India',
+            duration: 'Jun 2020 – Dec 2022',
+            bullets: '• Led end-to-end UX research, wireframing, and prototyping for merchant onboarding flows serving 1.2M+ businesses.\n• Reduced KYC drop-off rate by 28% through progressive disclosure and real-time document validation.'
+          }
+        ],
+        education: [
+          {
+            id: 'edu_1',
+            degree: 'B.Des in Interaction & Communication Design',
+            institution: 'National Institute of Design (NID)',
+            location: 'Ahmedabad, India',
+            duration: '2016 – 2020',
+            details: 'CGPA: 8.9 / 10 • Dean’s Merit List & Best Graduation Prototype Award'
+          }
+        ],
+        skills: {
+          technical: 'Figma, Design Systems, Prototyping, HTML5/CSS3, Tailwind CSS, React Basics, Accessibility (WCAG 2.1), User Testing',
+          soft: 'Product Strategy, Cross-Functional Leadership, Design Critique, Stakeholder Alignment',
+          languages: 'English (Fluent), Hindi (Native), German (Conversational)'
+        },
+        projects: [
+          {
+            id: 'proj_1',
+            name: 'MonoUI Open-Source Token Kit',
+            link: 'github.com/aarav/monoui',
+            duration: '2024',
+            description: 'Published an open-source minimalist Figma & CSS variable starter kit with 4,500+ community downloads.'
+          }
+        ],
+        certifications: [
+          {
+            id: 'cert_1',
+            name: 'Certified Usability Analyst (CUA)',
+            issuer: 'Human Factors International',
+            year: '2022'
+          },
+          {
+            id: 'cert_2',
+            name: 'Red Dot Award: Interface & User Experience Design',
+            issuer: 'Red Dot Design',
+            year: '2023'
+          }
+        ]
+      };
+    }
+
+    function createBlankResume(template = 'modern', fontFamily = 'Inter') {
+      return {
+        id: 'res_' + Date.now(),
+        title: 'Untitled Resume',
+        updatedAt: new Date().toISOString(),
+        template,
+        accentColor: '#111111',
+        fontFamily,
+        fontSize: 'medium',
+        sectionOrder: ['summary', 'experience', 'education', 'skills', 'projects', 'certifications'],
+        personal: {
+          fullName: '',
+          jobTitle: '',
+          email: '',
+          phone: '',
+          location: '',
+          linkedin: '',
+          portfolio: '',
+          photo: '',
+          photoShape: 'rounded',
+          showPhoto: true
+        },
+        summary: '',
+        experience: [],
+        education: [],
+        skills: {
+          technical: '',
+          soft: '',
+          languages: ''
+        },
+        projects: [],
+        certifications: []
+      };
+    }
+
+    // -------------------------------------------------------------------------
+    // 2. APPLICATION STATE & HISTORY (UNDO / REDO)
+    // -------------------------------------------------------------------------
+    let appState = {
+      currentPage: 'landing',
+      activeResumeId: null,
+      activeSection: 'personal',
+      resumes: [],
+      settings: {
+        defaultTemplate: 'modern',
+        defaultFont: 'Inter'
+      },
+      zoom: 0.76,
+      history: [],
+      historyIndex: -1
+    };
+
+    function initApp() {
+      // Load settings
+      try {
+        const savedSettings = JSON.parse(localStorage.getItem(SETTINGS_KEY));
+        if (savedSettings) appState.settings = { ...appState.settings, ...savedSettings };
+      } catch (e) {}
+
+      // Load resumes
+      try {
+        const savedResumes = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(savedResumes) && savedResumes.length > 0) {
+          appState.resumes = savedResumes;
+        } else {
+          appState.resumes = [createSampleResume()];
+          persistResumes();
+        }
+      } catch (e) {
+        appState.resumes = [createSampleResume()];
+      }
+
+      appState.activeResumeId = appState.resumes[0].id;
+      pushHistorySnapshot();
+
+      // Sync settings UI
+      document.getElementById('setting-default-template').value = appState.settings.defaultTemplate;
+      document.getElementById('setting-default-font').value = appState.settings.defaultFont;
+
+      navigateTo('landing');
+      lucide.createIcons();
+
+      window.addEventListener('resize', () => {
+        if (appState.currentPage === 'editor') {
+          fitZoomToContainer();
+        }
+      });
+    }
+
+    function getActiveResume() {
+      return appState.resumes.find(r => r.id === appState.activeResumeId) || appState.resumes[0];
+    }
+
+    function persistResumes() {
+      try {
+        const res = getActiveResume();
+        if (res) res.updatedAt = new Date().toISOString();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState.resumes));
+        const indicator = document.getElementById('autosave-indicator');
+        if (indicator) {
+          indicator.innerHTML = `<i data-lucide="check" class="w-3 h-3 text-emerald-600"></i> Saved`;
+          lucide.createIcons();
+        }
+      } catch (e) {
+        showToast('Storage quota warning: consider exporting a JSON backup.', 'error');
+      }
+    }
+
+    function pushHistorySnapshot() {
+      const res = getActiveResume();
+      if (!res) return;
+      const snapshot = JSON.stringify(res);
+      if (appState.history[appState.historyIndex] === snapshot) return;
+      appState.history = appState.history.slice(0, appState.historyIndex + 1);
+      appState.history.push(snapshot);
+      if (appState.history.length > 30) appState.history.shift();
+      appState.historyIndex = appState.history.length - 1;
+      updateUndoRedoButtons();
+    }
+
+    function undo() {
+      if (appState.historyIndex > 0) {
+        appState.historyIndex--;
+        const restored = JSON.parse(appState.history[appState.historyIndex]);
+        const idx = appState.resumes.findIndex(r => r.id === restored.id);
+        if (idx !== -1) appState.resumes[idx] = restored;
+        persistResumes();
+        renderEditorAll();
+        updateUndoRedoButtons();
+        showToast('Undid last change');
+      }
+    }
+
+    function redo() {
+      if (appState.historyIndex < appState.history.length - 1) {
+        appState.historyIndex++;
+        const restored = JSON.parse(appState.history[appState.historyIndex]);
+        const idx = appState.resumes.findIndex(r => r.id === restored.id);
+        if (idx !== -1) appState.resumes[idx] = restored;
+        persistResumes();
+        renderEditorAll();
+        updateUndoRedoButtons();
+        showToast('Redid change');
+      }
+    }
+
+    function updateUndoRedoButtons() {
+      const u = document.getElementById('btn-undo');
+      const r = document.getElementById('btn-redo');
+      if (u) u.disabled = appState.historyIndex <= 0;
+      if (r) r.disabled = appState.historyIndex >= appState.history.length - 1;
+    }
+
+    // -------------------------------------------------------------------------
+    // 3. NAVIGATION & ROUTING
+    // -------------------------------------------------------------------------
+    function navigateTo(page) {
+      appState.currentPage = page;
+      document.querySelectorAll('.page-view').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById('page-' + page);
+      if (target) target.classList.remove('hidden');
+
+      // Update active nav pills
+      document.querySelectorAll('.nav-pill').forEach(btn => {
+        if (btn.dataset.nav === page) {
+          btn.classList.add('bg-[#111111]', 'text-white', 'shadow-2xs');
+          btn.classList.remove('text-neutral-600', 'hover:text-[#111111]');
+        } else {
+          btn.classList.remove('bg-[#111111]', 'text-white', 'shadow-2xs');
+          btn.classList.add('text-neutral-600', 'hover:text-[#111111]');
+        }
+      });
+
+      if (page === 'dashboard') renderDashboard();
+      if (page === 'templates') renderTemplateGallery();
+      if (page === 'editor') {
+        renderEditorAll();
+        setTimeout(fitZoomToContainer, 50);
+      }
+      if (page === 'export') renderExportPage();
+
+      lucide.createIcons();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function createNewResumeAndEdit() {
+      const newRes = createBlankResume(appState.settings.defaultTemplate, appState.settings.defaultFont);
+      appState.resumes.unshift(newRes);
+      appState.activeResumeId = newRes.id;
+      appState.activeSection = 'personal';
+      appState.history = [];
+      appState.historyIndex = -1;
+      pushHistorySnapshot();
+      persistResumes();
+      navigateTo('editor');
+      showToast('New blank resume created');
+    }
+
+    function openResumeInEditor(id) {
+      appState.activeResumeId = id;
+      appState.activeSection = 'personal';
+      appState.history = [];
+      appState.historyIndex = -1;
+      pushHistorySnapshot();
+      navigateTo('editor');
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. DASHBOARD RENDERING & ACTIONS
+    // -------------------------------------------------------------------------
+    function renderDashboard() {
+      const grid = document.getElementById('dashboard-grid');
+      document.getElementById('stat-total-resumes').textContent = appState.resumes.length;
+
+      grid.innerHTML = appState.resumes.map(res => {
+        const dateStr = new Date(res.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const tplName = (TEMPLATES.find(t => t.id === res.template) || TEMPLATES[0]).name;
+        const ats = calculateATSScore(res).score;
+
+        return `
+          <div class="bg-white rounded-[14px] border border-neutral-200/90 hover:border-neutral-400 transition flex flex-col justify-between overflow-hidden group shadow-2xs">
+            <div class="p-5">
+              <div class="flex items-start justify-between gap-2">
+                <span class="text-[11px] font-semibold px-2.5 py-1 rounded-[7px] bg-neutral-100 text-neutral-700">${tplName}</span>
+                <span class="text-[11px] font-mono font-semibold text-neutral-500">ATS ${ats}%</span>
+              </div>
+              <h3 class="font-display font-bold text-lg text-[#111111] mt-3 line-clamp-1">${escapeHTML(res.title || 'Untitled Resume')}</h3>
+              <p class="text-xs text-neutral-500 mt-1">${escapeHTML(res.personal.fullName || 'No name added yet')} • ${escapeHTML(res.personal.jobTitle || 'Role not specified')}</p>
+              <p class="text-[11px] text-neutral-400 mt-4">Updated ${dateStr}</p>
+            </div>
+            <div class="px-5 py-3 bg-[#F7F7F7] border-t border-neutral-200/70 flex items-center justify-between gap-2">
+              <button onclick="openResumeInEditor('${res.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[8px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                Edit
+              </button>
+              <div class="flex items-center gap-1">
+                <button onclick="duplicateResume('${res.id}')" class="p-2 rounded-[8px] text-neutral-600 hover:bg-white hover:text-[#111111] transition" title="Duplicate">
+                  <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="quickExportResume('${res.id}')" class="p-2 rounded-[8px] text-neutral-600 hover:bg-white hover:text-[#111111] transition" title="Export PDF">
+                  <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                </button>
+                <button onclick="deleteResumePrompt('${res.id}')" class="p-2 rounded-[8px] text-neutral-500 hover:bg-red-50 hover:text-red-600 transition" title="Delete">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function duplicateResume(id) {
+      const orig = appState.resumes.find(r => r.id === id);
+      if (!orig) return;
+      const copy = JSON.parse(JSON.stringify(orig));
+      copy.id = 'res_' + Date.now();
+      copy.title = (orig.title || 'Resume') + ' (Copy)';
+      copy.updatedAt = new Date().toISOString();
+      appState.resumes.unshift(copy);
+      persistResumes();
+      renderDashboard();
+      showToast('Resume duplicated');
+    }
+
+    function deleteResumePrompt(id) {
+      if (appState.resumes.length <= 1) {
+        showToast('At least one resume must remain in your dashboard.', 'error');
+        return;
+      }
+      openConfirm('Delete Resume?', 'This resume version will be permanently removed from your local storage.', () => {
+        appState.resumes = appState.resumes.filter(r => r.id !== id);
+        if (appState.activeResumeId === id) {
+          appState.activeResumeId = appState.resumes[0].id;
+        }
+        persistResumes();
+        renderDashboard();
+        showToast('Resume deleted');
+      });
+    }
+
+    function quickExportResume(id) {
+      appState.activeResumeId = id;
+      navigateTo('export');
+    }
+
+    // -------------------------------------------------------------------------
+    // 5. TEMPLATE GALLERY
+    // -------------------------------------------------------------------------
+    function renderTemplateGallery() {
+      const res = getActiveResume();
+      document.getElementById('gallery-active-name').textContent = res.title || 'Untitled Resume';
+      const grid = document.getElementById('template-gallery-grid');
+
+      grid.innerHTML = TEMPLATES.map(tpl => {
+        const isSelected = res.template === tpl.id;
+        return `
+          <div class="bg-white rounded-[14px] border ${isSelected ? 'border-[#111111] ring-2 ring-[#111111]/10' : 'border-neutral-200'} overflow-hidden flex flex-col justify-between transition hover:shadow-md">
+            <div>
+              <!-- Mini Live Render Thumbnail -->
+              <div class="h-56 bg-[#F7F7F7] border-b border-neutral-200/80 p-4 overflow-hidden relative flex justify-center">
+                <div class="w-[794px] min-h-[1123px] bg-white shadow-sm origin-top scale-[0.24] pointer-events-none select-none shrink-0">
+                  ${generateResumeHTML({ ...res, template: tpl.id })}
+                </div>
+                <span class="absolute top-3 right-3 text-[10px] font-semibold px-2.5 py-1 rounded-full bg-white/95 border border-neutral-200 text-[#111111] shadow-2xs">
+                  ${tpl.tag}
+                </span>
+              </div>
+              <div class="p-5">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-display font-bold text-base text-[#111111]">${tpl.name}</h3>
+                  <span class="text-[11px] font-mono text-neutral-500">ATS ${tpl.atsScore}%</span>
+                </div>
+                <p class="text-xs text-neutral-500 mt-1.5 leading-relaxed">${tpl.desc}</p>
+              </div>
+            </div>
+            <div class="px-5 pb-5">
+              <button onclick="applyTemplateAndEdit('${tpl.id}')" class="w-full py-2.5 rounded-[10px] text-xs font-semibold transition ${isSelected ? 'bg-neutral-100 text-[#111111] border border-neutral-300' : 'bg-[#111111] text-white hover:bg-neutral-800'}">
+                ${isSelected ? 'Selected — Open in Editor' : 'Use This Template'}
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function applyTemplateAndEdit(templateId) {
+      const res = getActiveResume();
+      res.template = templateId;
+      pushHistorySnapshot();
+      persistResumes();
+      navigateTo('editor');
+      showToast(`Applied ${TEMPLATES.find(t => t.id === templateId).name} template`);
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. THREE-PANEL RESUME EDITOR
+    // -------------------------------------------------------------------------
+    function renderEditorAll() {
+      const res = getActiveResume();
+      document.getElementById('editor-resume-title').value = res.title;
+      document.getElementById('toolbar-template-select').value = res.template;
+      const tplObj = TEMPLATES.find(t => t.id === res.template) || TEMPLATES[0];
+      document.getElementById('preview-template-label').textContent = tplObj.name;
+
+      renderSectionSidebar();
+      renderEditorForm();
+      renderLivePreview();
+      updateATSBadge();
+      lucide.createIcons();
+    }
+
+    function renderSectionSidebar() {
+      const res = getActiveResume();
+      const navList = document.getElementById('section-nav-list');
+
+      // Personal & Photo are fixed header sections, followed by reorderable sectionOrder
+      const orderedIds = ['personal', 'photo', ...res.sectionOrder];
+
+      navList.innerHTML = orderedIds.map((secId, index) => {
+        const meta = SECTION_META.find(m => m.id === secId);
+        if (!meta) return '';
+        const isActive = appState.activeSection === secId;
+        const isFixedHeaderSec = secId === 'personal' || secId === 'photo';
+        const canMoveUp = !isFixedHeaderSec && index > 2;
+        const canMoveDown = !isFixedHeaderSec && index < orderedIds.length - 1;
+
+        return `
+          <div class="flex items-center group">
+            <button onclick="selectEditorSection('${secId}')" class="flex-1 flex items-center gap-2.5 px-2.5 py-2 rounded-[10px] text-xs font-medium transition ${isActive ? 'bg-[#111111] text-white shadow-2xs' : 'text-neutral-600 hover:bg-neutral-100 hover:text-[#111111]'}">
+              <i data-lucide="${meta.icon}" class="w-4 h-4 shrink-0"></i>
+              <span class="hidden sm:inline truncate">${meta.label}</span>
+            </button>
+            ${!isFixedHeaderSec ? `
+              <div class="hidden sm:flex flex-col opacity-0 group-hover:opacity-100 transition ml-0.5">
+                <button onclick="moveSection('${secId}', -1)" ${!canMoveUp ? 'disabled' : ''} class="p-0.5 text-neutral-400 hover:text-[#111111] disabled:opacity-20" title="Move Up">
+                  <i data-lucide="chevron-up" class="w-3 h-3"></i>
+                </button>
+                <button onclick="moveSection('${secId}', 1)" ${!canMoveDown ? 'disabled' : ''} class="p-0.5 text-neutral-400 hover:text-[#111111] disabled:opacity-20" title="Move Down">
+                  <i data-lucide="chevron-down" class="w-3 h-3"></i>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const designBtn = document.getElementById('nav-sec-design');
+      if (designBtn) {
+        if (appState.activeSection === 'design') {
+          designBtn.classList.add('bg-[#111111]', 'text-white');
+          designBtn.classList.remove('text-neutral-600', 'hover:bg-neutral-100');
+        } else {
+          designBtn.classList.remove('bg-[#111111]', 'text-white');
+          designBtn.classList.add('text-neutral-600', 'hover:bg-neutral-100');
+        }
+      }
+    }
+
+    function moveSection(secId, direction) {
+      const res = getActiveResume();
+      const idx = res.sectionOrder.indexOf(secId);
+      if (idx === -1) return;
+      const newIdx = idx + direction;
+      if (newIdx < 0 || newIdx >= res.sectionOrder.length) return;
+      const temp = res.sectionOrder[idx];
+      res.sectionOrder[idx] = res.sectionOrder[newIdx];
+      res.sectionOrder[newIdx] = temp;
+      pushHistorySnapshot();
+      persistResumes();
+      renderSectionSidebar();
+      renderLivePreview();
+      lucide.createIcons();
+    }
+
+    function selectEditorSection(secId) {
+      appState.activeSection = secId;
+      renderSectionSidebar();
+      renderEditorForm();
+      lucide.createIcons();
+    }
+
+    function setMobileEditorTab(tab) {
+      const formPanel = document.getElementById('editor-form-panel');
+      const prevPanel = document.getElementById('editor-preview-panel');
+      const btnEdit = document.getElementById('mobile-tab-edit');
+      const btnPrev = document.getElementById('mobile-tab-preview');
+
+      if (tab === 'edit') {
+        formPanel.classList.remove('hidden');
+        prevPanel.classList.add('hidden');
+        btnEdit.classList.add('bg-[#111111]', 'text-white');
+        btnEdit.classList.remove('bg-neutral-100', 'text-neutral-700');
+        btnPrev.classList.remove('bg-[#111111]', 'text-white');
+        btnPrev.classList.add('bg-neutral-100', 'text-neutral-700');
+      } else {
+        formPanel.classList.add('hidden');
+        prevPanel.classList.remove('hidden');
+        prevPanel.classList.add('flex');
+        btnPrev.classList.add('bg-[#111111]', 'text-white');
+        btnPrev.classList.remove('bg-neutral-100', 'text-neutral-700');
+        btnEdit.classList.remove('bg-[#111111]', 'text-white');
+        btnEdit.classList.add('bg-neutral-100', 'text-neutral-700');
+        setTimeout(fitZoomToContainer, 40);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 7. EDITOR FORM BUILDERS (ALL SECTIONS)
+    // -------------------------------------------------------------------------
+    function renderEditorForm() {
+      const res = getActiveResume();
+      const container = document.getElementById('editor-form-content');
+      const sec = appState.activeSection;
+
+      if (sec === 'personal') {
+        container.innerHTML = `
+          <div>
+            <h2 class="font-display font-bold text-lg text-[#111111]">Personal Information</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Core contact details displayed at the top of your resume.</p>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-neutral-700 mb-1">Full Name <span class="text-red-500">*</span></label>
+              <input type="text" value="${escapeAttr(res.personal.fullName)}" oninput="updatePersonal('fullName', this.value)" placeholder="e.g. Aarav Sharma" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-neutral-700 mb-1">Professional Title <span class="text-red-500">*</span></label>
+              <input type="text" value="${escapeAttr(res.personal.jobTitle)}" oninput="updatePersonal('jobTitle', this.value)" placeholder="e.g. Senior Full-Stack Engineer" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1">Email Address <span class="text-red-500">*</span></label>
+              <input type="email" value="${escapeAttr(res.personal.email)}" oninput="updatePersonal('email', this.value)" placeholder="name@domain.com" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1">Phone Number</label>
+              <input type="tel" value="${escapeAttr(res.personal.phone)}" oninput="updatePersonal('phone', this.value)" placeholder="+91 98765 43210" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1">City & Country</label>
+              <input type="text" value="${escapeAttr(res.personal.location)}" oninput="updatePersonal('location', this.value)" placeholder="New Delhi, India" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1">LinkedIn URL</label>
+              <input type="text" value="${escapeAttr(res.personal.linkedin)}" oninput="updatePersonal('linkedin', this.value)" placeholder="linkedin.com/in/username" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-neutral-700 mb-1">Portfolio / GitHub / Website</label>
+              <input type="text" value="${escapeAttr(res.personal.portfolio)}" oninput="updatePersonal('portfolio', this.value)" placeholder="yourportfolio.com" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-sm focus:border-[#111111] outline-none transition" />
+            </div>
+          </div>
+        `;
+      } else if (sec === 'photo') {
+        const hasPhoto = Boolean(res.personal.photo);
+        const shape = res.personal.photoShape || 'rounded';
+        const showPhoto = res.personal.showPhoto !== false;
+        container.innerHTML = `
+          <div>
+            <h2 class="font-display font-bold text-lg text-[#111111]">Profile Photo</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Upload a headshot or provide a direct image URL for your resume header.</p>
+          </div>
+
+          <div class="p-5 rounded-[14px] bg-[#F7F7F7] border border-neutral-200/80 flex flex-col sm:flex-row items-center gap-5">
+            <div class="w-24 h-24 ${shape === 'circle' ? 'rounded-full' : 'rounded-[14px]'} bg-white border border-neutral-200 flex items-center justify-center overflow-hidden shrink-0 shadow-2xs">
+              ${hasPhoto
+                ? `<img src="${escapeAttr(res.personal.photo)}" alt="Profile Preview" class="w-full h-full object-cover" />`
+                : `<i data-lucide="user" class="w-9 h-9 text-neutral-300"></i>`
+              }
+            </div>
+            <div class="flex-1 text-center sm:text-left space-y-2.5">
+              <div class="flex flex-wrap justify-center sm:justify-start gap-2">
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+                  <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                  Upload Photo
+                  <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
+                </label>
+                ${hasPhoto ? `
+                  <button onclick="removeProfilePhoto()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-[10px] bg-white border border-neutral-200 text-xs font-medium text-red-600 hover:bg-red-50 transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    Remove
+                  </button>
+                ` : ''}
+              </div>
+              <p class="text-[11px] text-neutral-500">JPG, PNG, or WebP. Automatically resized for crisp A4 PDF export.</p>
+            </div>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1.5">Or Paste Image URL</label>
+              <input type="url" value="${res.personal.photo && !res.personal.photo.startsWith('data:') ? escapeAttr(res.personal.photo) : ''}" oninput="updatePersonal('photo', this.value); renderEditorForm(); lucide.createIcons();" placeholder="https://example.com/headshot.jpg" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-xs focus:border-[#111111] outline-none transition" />
+            </div>
+
+            <div class="grid sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-medium text-neutral-700 mb-1.5">Frame Shape</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="updatePersonal('photoShape', 'rounded'); renderEditorForm(); lucide.createIcons();" class="py-2 px-3 rounded-[9px] border text-xs font-medium transition ${shape === 'rounded' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-neutral-700 border-neutral-200'}">
+                    Rounded Square
+                  </button>
+                  <button onclick="updatePersonal('photoShape', 'circle'); renderEditorForm(); lucide.createIcons();" class="py-2 px-3 rounded-[9px] border text-xs font-medium transition ${shape === 'circle' ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-neutral-700 border-neutral-200'}">
+                    Circle
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-medium text-neutral-700 mb-1.5">Visibility on Resume</label>
+                <button onclick="updatePersonal('showPhoto', ${!showPhoto}); renderEditorForm(); lucide.createIcons();" class="w-full py-2 px-3 rounded-[9px] border text-xs font-medium flex items-center justify-center gap-2 transition ${showPhoto ? 'bg-neutral-100 border-neutral-300 text-[#111111]' : 'bg-white border-neutral-200 text-neutral-500'}">
+                  <i data-lucide="${showPhoto ? 'eye' : 'eye-off'}" class="w-3.5 h-3.5"></i>
+                  ${showPhoto ? 'Shown in Header' : 'Hidden from Resume'}
+                </button>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-[10px] bg-neutral-50 border border-neutral-200/70 text-[11px] text-neutral-500 leading-relaxed">
+              <strong class="text-neutral-700">Tip:</strong> Photos display automatically in <em>Modern Swiss</em>, <em>Minimalist Editorial</em>, <em>Classic Serif</em>, <em>Executive Two-Column</em>, and <em>Creative Studio</em> templates. They are omitted in <em>ATS-Friendly Pure</em> to keep strict text-only parser compatibility.
+            </div>
+          </div>
+        `;
+      } else if (sec === 'summary') {
+        container.innerHTML = `
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-lg text-[#111111]">Professional Summary</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">A concise 2–4 sentence pitch highlighting your core impact.</p>
+            </div>
+            <button onclick="openAISummarySuggester()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] bg-neutral-100 hover:bg-neutral-200 text-xs font-semibold text-[#111111] shrink-0 transition">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+              AI Suggest
+            </button>
+          </div>
+          <div>
+            <textarea rows="6" oninput="updateSummary(this.value)" placeholder="Results-driven professional with experience in..." class="w-full rounded-[12px] border border-neutral-200 p-3.5 text-sm leading-relaxed focus:border-[#111111] outline-none transition">${escapeHTML(res.summary)}</textarea>
+            <div class="flex justify-between text-[11px] text-neutral-400 mt-1.5">
+              <span>Recommended: 250–450 characters</span>
+              <span>${res.summary.length} chars</span>
+            </div>
+          </div>
+        `;
+      } else if (sec === 'experience') {
+        container.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-bold text-lg text-[#111111]">Work Experience</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">List roles in reverse chronological order with measurable outcomes.</p>
+            </div>
+            <button onclick="addExperienceItem()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Add Role
+            </button>
+          </div>
+          <div class="space-y-4">
+            ${res.experience.length === 0 ? `<div class="p-6 rounded-[12px] border border-dashed border-neutral-300 text-center text-xs text-neutral-500">No work experience added yet. Click "Add Role" to start.</div>` : ''}
+            ${res.experience.map((exp, idx) => `
+              <div class="p-4 rounded-[12px] bg-[#F7F7F7] border border-neutral-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-neutral-500 uppercase tracking-wider">Position #${idx + 1}</span>
+                  <div class="flex items-center gap-1">
+                    <button onclick="openAIBulletImprover(${idx})" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-[7px] bg-white border border-neutral-200 text-[11px] font-semibold text-[#111111] hover:bg-neutral-100 transition">
+                      <i data-lucide="sparkles" class="w-3 h-3"></i> Enhance Bullets
+                    </button>
+                    <button onclick="removeExperienceItem(${idx})" class="p-1.5 rounded-[7px] text-neutral-400 hover:text-red-600 hover:bg-white transition">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Job Title</label>
+                    <input type="text" value="${escapeAttr(exp.role)}" oninput="updateExperience(${idx}, 'role', this.value)" placeholder="Product Manager" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Company</label>
+                    <input type="text" value="${escapeAttr(exp.company)}" oninput="updateExperience(${idx}, 'company', this.value)" placeholder="Acme Corp" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Duration</label>
+                    <input type="text" value="${escapeAttr(exp.duration)}" oninput="updateExperience(${idx}, 'duration', this.value)" placeholder="Jan 2022 – Present" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Location</label>
+                    <input type="text" value="${escapeAttr(exp.location)}" oninput="updateExperience(${idx}, 'location', this.value)" placeholder="Remote / Bengaluru" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Responsibilities & Key Achievements (One bullet per line)</label>
+                    <textarea rows="4" oninput="updateExperience(${idx}, 'bullets', this.value)" placeholder="• Increased conversion by 25%..." class="w-full rounded-[9px] bg-white border border-neutral-200 p-2.5 text-xs leading-relaxed focus:border-[#111111] outline-none">${escapeHTML(exp.bullets)}</textarea>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (sec === 'education') {
+        container.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-bold text-lg text-[#111111]">Education</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">Degrees, universities, and academic honors.</p>
+            </div>
+            <button onclick="addEducationItem()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Add Education
+            </button>
+          </div>
+          <div class="space-y-4">
+            ${res.education.length === 0 ? `<div class="p-6 rounded-[12px] border border-dashed border-neutral-300 text-center text-xs text-neutral-500">No education entries added yet.</div>` : ''}
+            ${res.education.map((edu, idx) => `
+              <div class="p-4 rounded-[12px] bg-[#F7F7F7] border border-neutral-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-neutral-500 uppercase tracking-wider">Education #${idx + 1}</span>
+                  <button onclick="removeEducationItem(${idx})" class="p-1.5 rounded-[7px] text-neutral-400 hover:text-red-600 hover:bg-white transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Degree / Qualification</label>
+                    <input type="text" value="${escapeAttr(edu.degree)}" oninput="updateEducation(${idx}, 'degree', this.value)" placeholder="B.Tech in Computer Science" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Institution / University</label>
+                    <input type="text" value="${escapeAttr(edu.institution)}" oninput="updateEducation(${idx}, 'institution', this.value)" placeholder="IIT Delhi" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Graduation Year / Duration</label>
+                    <input type="text" value="${escapeAttr(edu.duration)}" oninput="updateEducation(${idx}, 'duration', this.value)" placeholder="2019 – 2023" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">CGPA / Honors / Relevant Coursework</label>
+                    <input type="text" value="${escapeAttr(edu.details)}" oninput="updateEducation(${idx}, 'details', this.value)" placeholder="CGPA: 9.1/10 • First Class with Distinction" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (sec === 'skills') {
+        container.innerHTML = `
+          <div>
+            <h2 class="font-display font-bold text-lg text-[#111111]">Skills & Languages</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Separate skills with commas for clean tag and ATS keyword parsing.</p>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1.5">Technical & Hard Skills</label>
+              <textarea rows="3" oninput="updateSkills('technical', this.value)" placeholder="JavaScript, TypeScript, React, Node.js, SQL, Docker, AWS..." class="w-full rounded-[10px] border border-neutral-200 p-3 text-xs leading-relaxed focus:border-[#111111] outline-none">${escapeHTML(res.skills.technical)}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1.5">Core Competencies & Soft Skills</label>
+              <textarea rows="2" oninput="updateSkills('soft', this.value)" placeholder="Agile Leadership, System Architecture, Cross-functional Communication..." class="w-full rounded-[10px] border border-neutral-200 p-3 text-xs leading-relaxed focus:border-[#111111] outline-none">${escapeHTML(res.skills.soft)}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-neutral-700 mb-1.5">Languages</label>
+              <input type="text" value="${escapeAttr(res.skills.languages)}" oninput="updateSkills('languages', this.value)" placeholder="English (Fluent), Hindi (Native)" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-xs focus:border-[#111111] outline-none" />
+            </div>
+          </div>
+        `;
+      } else if (sec === 'projects') {
+        container.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-bold text-lg text-[#111111]">Key Projects</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">Highlight portfolio builds, open-source contributions, or case studies.</p>
+            </div>
+            <button onclick="addProjectItem()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Add Project
+            </button>
+          </div>
+          <div class="space-y-4">
+            ${res.projects.length === 0 ? `<div class="p-6 rounded-[12px] border border-dashed border-neutral-300 text-center text-xs text-neutral-500">No projects added yet.</div>` : ''}
+            ${res.projects.map((proj, idx) => `
+              <div class="p-4 rounded-[12px] bg-[#F7F7F7] border border-neutral-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-neutral-500 uppercase tracking-wider">Project #${idx + 1}</span>
+                  <button onclick="removeProjectItem(${idx})" class="p-1.5 rounded-[7px] text-neutral-400 hover:text-red-600 hover:bg-white transition">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="grid sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Project Name</label>
+                    <input type="text" value="${escapeAttr(proj.name)}" oninput="updateProject(${idx}, 'name', this.value)" placeholder="AI Analytics Dashboard" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Year / Link</label>
+                    <input type="text" value="${escapeAttr(proj.link)}" oninput="updateProject(${idx}, 'link', this.value)" placeholder="github.com/user/repo" class="w-full rounded-[9px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div class="sm:col-span-2">
+                    <label class="block text-[11px] font-medium text-neutral-600 mb-1">Description & Tech Stack</label>
+                    <textarea rows="3" oninput="updateProject(${idx}, 'description', this.value)" placeholder="Built a real-time telemetry engine..." class="w-full rounded-[9px] bg-white border border-neutral-200 p-2.5 text-xs leading-relaxed focus:border-[#111111] outline-none">${escapeHTML(proj.description)}</textarea>
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (sec === 'certifications') {
+        container.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="font-display font-bold text-lg text-[#111111]">Awards & Certifications</h2>
+              <p class="text-xs text-neutral-500 mt-0.5">Professional credentials, licenses, and recognitions.</p>
+            </div>
+            <button onclick="addCertItem()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-[10px] bg-[#111111] text-white text-xs font-semibold hover:bg-neutral-800 transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              Add Item
+            </button>
+          </div>
+          <div class="space-y-3">
+            ${res.certifications.length === 0 ? `<div class="p-6 rounded-[12px] border border-dashed border-neutral-300 text-center text-xs text-neutral-500">No certifications or awards added yet.</div>` : ''}
+            ${res.certifications.map((cert, idx) => `
+              <div class="p-4 rounded-[12px] bg-[#F7F7F7] border border-neutral-200/80 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-neutral-500">Credential #${idx + 1}</span>
+                  <button onclick="removeCertItem(${idx})" class="p-1 text-neutral-400 hover:text-red-600">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+                <div class="grid sm:grid-cols-3 gap-2.5">
+                  <div class="sm:col-span-2">
+                    <input type="text" value="${escapeAttr(cert.name)}" oninput="updateCert(${idx}, 'name', this.value)" placeholder="AWS Certified Solutions Architect" class="w-full rounded-[8px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div>
+                    <input type="text" value="${escapeAttr(cert.year)}" oninput="updateCert(${idx}, 'year', this.value)" placeholder="2024" class="w-full rounded-[8px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                  <div class="sm:col-span-3">
+                    <input type="text" value="${escapeAttr(cert.issuer)}" oninput="updateCert(${idx}, 'issuer', this.value)" placeholder="Issuing Organization (e.g. Amazon Web Services)" class="w-full rounded-[8px] bg-white border border-neutral-200 px-3 py-2 text-xs focus:border-[#111111] outline-none" />
+                  </div>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (sec === 'design') {
+        container.innerHTML = `
+          <div>
+            <h2 class="font-display font-bold text-lg text-[#111111]">Design & Typography</h2>
+            <p class="text-xs text-neutral-500 mt-0.5">Customize template structure, accent tone, and type scale.</p>
+          </div>
+
+          <div class="space-y-5">
+            <div>
+              <label class="block text-xs font-semibold text-neutral-700 mb-2">Resume Template</label>
+              <div class="grid grid-cols-2 gap-2.5">
+                ${TEMPLATES.map(t => `
+                  <button onclick="changeTemplate('${t.id}')" class="p-3 rounded-[10px] border text-left transition ${res.template === t.id ? 'border-[#111111] bg-neutral-900 text-white' : 'border-neutral-200 bg-white hover:border-neutral-400 text-[#111111]'}">
+                    <p class="text-xs font-bold">${t.name}</p>
+                    <p class="text-[10px] ${res.template === t.id ? 'text-neutral-300' : 'text-neutral-500'} mt-0.5">${t.tag}</p>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-neutral-700 mb-2">Accent Color</label>
+              <div class="flex flex-wrap gap-2.5">
+                ${ACCENT_COLORS.map(c => `
+                  <button onclick="changeAccentColor('${c.hex}')" class="flex items-center gap-2 px-3 py-2 rounded-[10px] border text-xs font-medium transition ${res.accentColor === c.hex ? 'border-[#111111] bg-neutral-100 font-semibold' : 'border-neutral-200 bg-white'}" title="${c.name}">
+                    <span class="w-4 h-4 rounded-full border border-black/10" style="background:${c.hex}"></span>
+                    ${c.name}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-neutral-700 mb-2">Font Family</label>
+              <select onchange="changeFontFamily(this.value)" class="w-full rounded-[10px] border border-neutral-200 px-3.5 py-2.5 text-xs font-medium bg-white outline-none focus:border-[#111111]">
+                <option value="Inter" ${res.fontFamily === 'Inter' ? 'selected' : ''}>Inter — Swiss Neo-Grotesque</option>
+                <option value="Manrope" ${res.fontFamily === 'Manrope' ? 'selected' : ''}>Manrope — Modern Geometric</option>
+                <option value="Plus Jakarta Sans" ${res.fontFamily === 'Plus Jakarta Sans' ? 'selected' : ''}>Plus Jakarta Sans — Contemporary</option>
+                <option value="Playfair Display" ${res.fontFamily === 'Playfair Display' ? 'selected' : ''}>Playfair Display — Editorial Serif</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-neutral-700 mb-2">Type Density</label>
+              <div class="grid grid-cols-3 gap-2">
+                ${['small', 'medium', 'large'].map(sz => `
+                  <button onclick="changeFontSize('${sz}')" class="py-2 rounded-[9px] border text-xs font-medium capitalize transition ${res.fontSize === sz ? 'bg-[#111111] text-white border-[#111111]' : 'bg-white text-neutral-700 border-neutral-200'}">
+                    ${sz}
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 8. DATA MUTATION HANDLERS
+    // -------------------------------------------------------------------------
+    let saveDebounceTimer = null;
+    function commitChange(reRenderForm = false) {
+      persistResumes();
+      renderLivePreview();
+      updateATSBadge();
+      if (reRenderForm) {
+        renderEditorForm();
+        lucide.createIcons();
+      }
+      clearTimeout(saveDebounceTimer);
+      saveDebounceTimer = setTimeout(() => {
+        pushHistorySnapshot();
+      }, 600);
+    }
+
+    function updateResumeTitle(val) {
+      getActiveResume().title = val;
+      commitChange(false);
+    }
+    function updatePersonal(field, val) {
+      getActiveResume().personal[field] = val;
+      commitChange(false);
+    }
+    function handlePhotoUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxSize = 320;
+          let width = img.width;
+          let height = img.height;
+          if (width > height) {
+            if (width > maxSize) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            }
+          } else {
+            if (height > maxSize) {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          getActiveResume().personal.photo = compressedDataUrl;
+          getActiveResume().personal.showPhoto = true;
+          commitChange(true);
+          showToast('Profile photo uploaded');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+    function removeProfilePhoto() {
+      getActiveResume().personal.photo = '';
+      commitChange(true);
+      showToast('Profile photo removed');
+    }
+    function updateSummary(val) {
+      getActiveResume().summary = val;
+      commitChange(false);
+    }
+    function addExperienceItem() {
+      getActiveResume().experience.push({
+        id: 'exp_' + Date.now(),
+        role: '',
+        company: '',
+        location: '',
+        duration: '',
+        bullets: ''
+      });
+      commitChange(true);
+    }
+    function updateExperience(idx, field, val) {
+      getActiveResume().experience[idx][field] = val;
+      commitChange(false);
+    }
+    function removeExperienceItem(idx) {
+      getActiveResume().experience.splice(idx, 1);
+      commitChange(true);
+    }
+    function addEducationItem() {
+      getActiveResume().education.push({
+        id: 'edu_' + Date.now(),
+        degree: '',
+        institution: '',
+        location: '',
+        duration: '',
+        details: ''
+      });
+      commitChange(true);
+    }
+    function updateEducation(idx, field, val) {
+      getActiveResume().education[idx][field] = val;
+      commitChange(false);
+    }
+    function removeEducationItem(idx) {
+      getActiveResume().education.splice(idx, 1);
+      commitChange(true);
+    }
+    function updateSkills(field, val) {
+      getActiveResume().skills[field] = val;
+      commitChange(false);
+    }
+    function addProjectItem() {
+      getActiveResume().projects.push({
+        id: 'proj_' + Date.now(),
+        name: '',
+        link: '',
+        duration: '',
+        description: ''
+      });
+      commitChange(true);
+    }
+    function updateProject(idx, field, val) {
+      getActiveResume().projects[idx][field] = val;
+      commitChange(false);
+    }
+    function removeProjectItem(idx) {
+      getActiveResume().projects.splice(idx, 1);
+      commitChange(true);
+    }
+    function addCertItem() {
+      getActiveResume().certifications.push({
+        id: 'cert_' + Date.now(),
+        name: '',
+        issuer: '',
+        year: ''
+      });
+      commitChange(true);
+    }
+    function updateCert(idx, field, val) {
+      getActiveResume().certifications[idx][field] = val;
+      commitChange(false);
+    }
+    function removeCertItem(idx) {
+      getActiveResume().certifications.splice(idx, 1);
+      commitChange(true);
+    }
+    function changeTemplate(tplId) {
+      getActiveResume().template = tplId;
+      document.getElementById('toolbar-template-select').value = tplId;
+      const tplObj = TEMPLATES.find(t => t.id === tplId) || TEMPLATES[0];
+      document.getElementById('preview-template-label').textContent = tplObj.name;
+      commitChange(appState.activeSection === 'design');
+    }
+    function changeAccentColor(hex) {
+      getActiveResume().accentColor = hex;
+      commitChange(true);
+    }
+    function changeFontFamily(font) {
+      getActiveResume().fontFamily = font;
+      commitChange(false);
+    }
+    function changeFontSize(sz) {
+      getActiveResume().fontSize = sz;
+      commitChange(true);
+    }
+
+    function loadSampleDataPrompt() {
+      openConfirm('Load Sample Resume Data?', 'This will replace the current resume fields with sample designer data so you can explore the templates.', () => {
+        const current = getActiveResume();
+        const sample = createSampleResume(current.id, current.title, current.template);
+        const idx = appState.resumes.findIndex(r => r.id === current.id);
+        appState.resumes[idx] = sample;
+        pushHistorySnapshot();
+        persistResumes();
+        renderEditorAll();
+        showToast('Sample data loaded');
+      });
+    }
+
+    // -------------------------------------------------------------------------
+    // 9. MULTI-TEMPLATE A4 HTML ENGINE (6 DISTINCT DESIGNS)
+    // -------------------------------------------------------------------------
+    function renderLivePreview() {
+      const res = getActiveResume();
+      const canvas = document.getElementById('resume-a4-canvas');
+      if (canvas) {
+        canvas.innerHTML = generateResumeHTML(res);
+      }
+    }
+
+    function formatBulletsHTML(text) {
+      if (!text) return '';
+      const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return '';
+      return `<ul class="list-disc pl-4 space-y-1 mt-1.5 text-neutral-700">
+        ${lines.map(line => `<li>${escapeHTML(line.replace(/^[•\-*]\s*/, ''))}</li>`).join('')}
+      </ul>`;
+    }
+
+    function generateResumeHTML(res) {
+      const p = res.personal || {};
+      const accent = res.accentColor || '#111111';
+      const font = res.fontFamily || 'Inter';
+      const scaleClass = res.fontSize === 'small' ? 'text-[11px] leading-[1.45]' : res.fontSize === 'large' ? 'text-[13px] leading-[1.55]' : 'text-[12px] leading-[1.5]';
+      const fontStyle = `font-family: '${font}', sans-serif;`;
+      const hasVisiblePhoto = Boolean(p.photo && p.showPhoto !== false);
+      const photoRadiusClass = p.photoShape === 'circle' ? 'rounded-full' : 'rounded-[10px]';
+
+      const contactParts = [p.email, p.phone, p.location, p.linkedin, p.portfolio].filter(Boolean).map(v => escapeHTML(v));
+
+      // Reusable Section Renderers
+      const renderSectionContent = (secId, styleType = 'standard') => {
+        if (secId === 'summary' && res.summary) {
+          return `<p class="text-neutral-700 leading-relaxed">${escapeHTML(res.summary)}</p>`;
+        }
+        if (secId === 'experience' && res.experience?.length) {
+          return `<div class="space-y-4">
+            ${res.experience.map(exp => `
+              <div>
+                <div class="flex justify-between items-baseline gap-2">
+                  <h4 class="font-bold text-[#111111]">${escapeHTML(exp.role || 'Role')} ${exp.company ? `<span class="font-medium text-neutral-600">— ${escapeHTML(exp.company)}</span>` : ''}</h4>
+                  <span class="text-[11px] text-neutral-500 shrink-0">${escapeHTML(exp.duration)}</span>
+                </div>
+                ${exp.location ? `<p class="text-[11px] text-neutral-500">${escapeHTML(exp.location)}</p>` : ''}
+                ${formatBulletsHTML(exp.bullets)}
+              </div>
+            `).join('')}
+          </div>`;
+        }
+        if (secId === 'education' && res.education?.length) {
+          return `<div class="space-y-3">
+            ${res.education.map(edu => `
+              <div>
+                <div class="flex justify-between items-baseline gap-2">
+                  <h4 class="font-bold text-[#111111]">${escapeHTML(edu.degree)}</h4>
+                  <span class="text-[11px] text-neutral-500 shrink-0">${escapeHTML(edu.duration)}</span>
+                </div>
+                <p class="text-neutral-700 font-medium">${escapeHTML(edu.institution)}</p>
+                ${edu.details ? `<p class="text-[11px] text-neutral-500 mt-0.5">${escapeHTML(edu.details)}</p>` : ''}
+              </div>
+            `).join('')}
+          </div>`;
+        }
+        if (secId === 'skills' && (res.skills?.technical || res.skills?.soft || res.skills?.languages)) {
+          if (styleType === 'pills') {
+            const techList = (res.skills.technical || '').split(',').map(s => s.trim()).filter(Boolean);
+            return `
+              <div class="space-y-2.5">
+                ${techList.length ? `<div class="flex flex-wrap gap-1.5">${techList.map(s => `<span class="px-2 py-0.5 rounded bg-neutral-100 text-[#111111] font-medium text-[11px]">${escapeHTML(s)}</span>`).join('')}</div>` : ''}
+                ${res.skills.soft ? `<p class="text-neutral-700"><strong class="text-[#111111]">Competencies:</strong> ${escapeHTML(res.skills.soft)}</p>` : ''}
+                ${res.skills.languages ? `<p class="text-neutral-700"><strong class="text-[#111111]">Languages:</strong> ${escapeHTML(res.skills.languages)}</p>` : ''}
+              </div>
+            `;
+          }
+          return `
+            <div class="space-y-1.5 text-neutral-700">
+              ${res.skills.technical ? `<p><strong class="text-[#111111]">Technical Skills:</strong> ${escapeHTML(res.skills.technical)}</p>` : ''}
+              ${res.skills.soft ? `<p><strong class="text-[#111111]">Core Strengths:</strong> ${escapeHTML(res.skills.soft)}</p>` : ''}
+              ${res.skills.languages ? `<p><strong class="text-[#111111]">Languages:</strong> ${escapeHTML(res.skills.languages)}</p>` : ''}
+            </div>
+          `;
+        }
+        if (secId === 'projects' && res.projects?.length) {
+          return `<div class="space-y-3">
+            ${res.projects.map(proj => `
+              <div>
+                <div class="flex justify-between items-baseline gap-2">
+                  <h4 class="font-bold text-[#111111]">${escapeHTML(proj.name)}</h4>
+                  <span class="text-[11px] text-neutral-500 shrink-0">${escapeHTML(proj.link)}</span>
+                </div>
+                <p class="text-neutral-700 mt-0.5">${escapeHTML(proj.description)}</p>
+              </div>
+            `).join('')}
+          </div>`;
+        }
+        if (secId === 'certifications' && res.certifications?.length) {
+          return `<div class="space-y-1.5">
+            ${res.certifications.map(cert => `
+              <div class="flex justify-between items-baseline">
+                <p class="text-neutral-800"><strong class="text-[#111111]">${escapeHTML(cert.name)}</strong> ${cert.issuer ? `— ${escapeHTML(cert.issuer)}` : ''}</p>
+                <span class="text-[11px] text-neutral-500">${escapeHTML(cert.year)}</span>
+              </div>
+            `).join('')}
+          </div>`;
+        }
+        return '';
+      };
+
+      const sectionTitles = {
+        summary: 'Profile Summary',
+        experience: 'Experience',
+        education: 'Education',
+        skills: 'Skills & Expertise',
+        projects: 'Selected Projects',
+        certifications: 'Awards & Certifications'
+      };
+
+      // TEMPLATE 1: MODERN SWISS
+      if (res.template === 'modern') {
+        return `
+          <div class="p-12 ${scaleClass}" style="${fontStyle}">
+            <header class="pb-6 border-b-2" style="border-color: ${accent};">
+              <div class="flex justify-between items-start gap-6">
+                <div>
+                  <h1 class="text-3xl font-extrabold tracking-tight" style="color: ${accent};">${escapeHTML(p.fullName || 'Your Name')}</h1>
+                  <p class="text-sm font-medium text-neutral-600 mt-1">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+                  <div class="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[11px] text-neutral-500">
+                    ${contactParts.join(' <span>•</span> ')}
+                  </div>
+                </div>
+                ${hasVisiblePhoto ? `<img src="${escapeAttr(p.photo)}" onerror="this.style.display='none'" class="w-20 h-20 ${photoRadiusClass} object-cover border border-neutral-200 shrink-0" />` : ''}
+              </div>
+            </header>
+            <div class="mt-6 space-y-6">
+              ${res.sectionOrder.map(secId => {
+                const body = renderSectionContent(secId, 'pills');
+                if (!body) return '';
+                return `
+                  <section>
+                    <h3 class="text-[11px] font-bold uppercase tracking-[0.14em] mb-2.5" style="color: ${accent};">${sectionTitles[secId]}</h3>
+                    ${body}
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // TEMPLATE 2: MINIMALIST EDITORIAL (Left-column labels, right-column content)
+      if (res.template === 'minimalist') {
+        return `
+          <div class="p-12 ${scaleClass}" style="${fontStyle}">
+            <header class="mb-8 flex items-center justify-between gap-6">
+              <div>
+                <h1 class="text-3xl font-bold tracking-tight text-[#111111]">${escapeHTML(p.fullName || 'Your Name')}</h1>
+                <p class="text-sm text-neutral-500 mt-1">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+                <p class="text-[11px] text-neutral-400 mt-2.5">${contactParts.join('  |  ')}</p>
+              </div>
+              ${hasVisiblePhoto ? `<img src="${escapeAttr(p.photo)}" onerror="this.style.display='none'" class="w-20 h-20 ${photoRadiusClass} object-cover border border-neutral-200 shrink-0" />` : ''}
+            </header>
+            <div class="space-y-6 border-t border-neutral-200 pt-6">
+              ${res.sectionOrder.map(secId => {
+                const body = renderSectionContent(secId, 'standard');
+                if (!body) return '';
+                return `
+                  <section class="grid grid-cols-12 gap-4">
+                    <div class="col-span-3">
+                      <h3 class="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">${sectionTitles[secId]}</h3>
+                    </div>
+                    <div class="col-span-9">
+                      ${body}
+                    </div>
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // TEMPLATE 3: CLASSIC SERIF
+      if (res.template === 'classic') {
+        return `
+          <div class="p-12 ${scaleClass}" style="font-family: 'Playfair Display', Georgia, serif;">
+            <header class="text-center border-b border-neutral-800 pb-5 mb-6">
+              ${hasVisiblePhoto ? `<img src="${escapeAttr(p.photo)}" onerror="this.style.display='none'" class="w-20 h-20 ${photoRadiusClass} object-cover border border-neutral-300 mx-auto mb-3" />` : ''}
+              <h1 class="text-3xl font-bold tracking-wide uppercase text-[#111111]">${escapeHTML(p.fullName || 'Your Name')}</h1>
+              <p class="text-sm italic text-neutral-600 mt-1">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+              <p class="text-[11px] text-neutral-600 mt-2" style="font-family: 'Inter', sans-serif;">${contactParts.join(' • ')}</p>
+            </header>
+            <div class="space-y-5" style="font-family: 'Inter', sans-serif;">
+              ${res.sectionOrder.map(secId => {
+                const body = renderSectionContent(secId, 'standard');
+                if (!body) return '';
+                return `
+                  <section>
+                    <h3 class="text-xs font-bold uppercase tracking-widest border-b border-neutral-300 pb-1 mb-2.5 text-[#111111]" style="font-family: 'Playfair Display', serif;">${sectionTitles[secId]}</h3>
+                    ${body}
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // TEMPLATE 4: EXECUTIVE TWO-COLUMN
+      if (res.template === 'professional') {
+        const leftSections = ['skills', 'education', 'certifications'];
+        const rightSections = res.sectionOrder.filter(s => !leftSections.includes(s));
+        return `
+          <div class="min-h-[1123px] grid grid-cols-12 ${scaleClass}" style="${fontStyle}">
+            <aside class="col-span-4 bg-[#F7F7F7] border-r border-neutral-200 p-8 space-y-6">
+              ${hasVisiblePhoto ? `<img src="${escapeAttr(p.photo)}" onerror="this.style.display='none'" class="w-24 h-24 ${photoRadiusClass} object-cover border border-neutral-300" />` : ''}
+              <div>
+                <h1 class="text-2xl font-extrabold tracking-tight leading-tight" style="color: ${accent};">${escapeHTML(p.fullName || 'Your Name')}</h1>
+                <p class="text-xs font-medium text-neutral-600 mt-1.5">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+              </div>
+              <div class="space-y-1.5 text-[11px] text-neutral-600 border-t border-neutral-200 pt-4">
+                ${p.email ? `<p class="break-all">${escapeHTML(p.email)}</p>` : ''}
+                ${p.phone ? `<p>${escapeHTML(p.phone)}</p>` : ''}
+                ${p.location ? `<p>${escapeHTML(p.location)}</p>` : ''}
+                ${p.linkedin ? `<p class="break-all">${escapeHTML(p.linkedin)}</p>` : ''}
+                ${p.portfolio ? `<p class="break-all">${escapeHTML(p.portfolio)}</p>` : ''}
+              </div>
+              ${leftSections.map(secId => {
+                const body = renderSectionContent(secId, 'pills');
+                if (!body) return '';
+                return `
+                  <div class="border-t border-neutral-200 pt-4">
+                    <h3 class="text-[11px] font-bold uppercase tracking-widest mb-2" style="color: ${accent};">${sectionTitles[secId]}</h3>
+                    ${body}
+                  </div>
+                `;
+              }).join('')}
+            </aside>
+            <div class="col-span-8 p-9 space-y-6">
+              ${rightSections.map(secId => {
+                const body = renderSectionContent(secId, 'standard');
+                if (!body) return '';
+                return `
+                  <section>
+                    <h3 class="text-xs font-bold uppercase tracking-widest pb-1.5 mb-3 border-b" style="color: ${accent}; border-color: ${accent}33;">${sectionTitles[secId]}</h3>
+                    ${body}
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // TEMPLATE 5: CREATIVE STUDIO
+      if (res.template === 'creative') {
+        return `
+          <div class="${scaleClass}" style="${fontStyle}">
+            <header class="px-12 py-10 text-white flex justify-between items-center gap-6" style="background-color: ${accent};">
+              <div>
+                <h1 class="text-3xl font-extrabold tracking-tight">${escapeHTML(p.fullName || 'Your Name')}</h1>
+                <p class="text-sm text-white/80 mt-1">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+                <div class="flex flex-wrap gap-x-3 gap-y-1 mt-3 text-[11px] text-white/75">
+                  ${contactParts.join(' <span>•</span> ')}
+                </div>
+              </div>
+              ${hasVisiblePhoto ? `<img src="${escapeAttr(p.photo)}" onerror="this.style.display='none'" class="w-24 h-24 ${photoRadiusClass} object-cover border-2 border-white/30 shrink-0" />` : ''}
+            </header>
+            <div class="p-12 space-y-6">
+              ${res.sectionOrder.map(secId => {
+                const body = renderSectionContent(secId, 'pills');
+                if (!body) return '';
+                return `
+                  <section>
+                    <div class="flex items-center gap-2 mb-2.5">
+                      <span class="w-2 h-2 rounded-full" style="background:${accent}"></span>
+                      <h3 class="text-xs font-bold uppercase tracking-widest text-[#111111]">${sectionTitles[secId]}</h3>
+                    </div>
+                    ${body}
+                  </section>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // TEMPLATE 6: ATS-FRIENDLY PURE (100% single-column linear parser safe)
+      return `
+        <div class="p-11 ${scaleClass}" style="font-family: 'Inter', Arial, sans-serif;">
+          <header class="border-b border-black pb-3 mb-4">
+            <h1 class="text-2xl font-bold text-black">${escapeHTML(p.fullName || 'Your Name')}</h1>
+            <p class="text-xs font-semibold text-neutral-800 mt-0.5">${escapeHTML(p.jobTitle || 'Professional Title')}</p>
+            <p class="text-[11px] text-neutral-700 mt-1">${contactParts.join(' | ')}</p>
+          </header>
+          <div class="space-y-4">
+            ${res.sectionOrder.map(secId => {
+              const body = renderSectionContent(secId, 'standard');
+              if (!body) return '';
+              return `
+                <section>
+                  <h3 class="text-xs font-bold uppercase tracking-wider text-black border-b border-neutral-400 pb-0.5 mb-2">${sectionTitles[secId]}</h3>
+                  ${body}
+                </section>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // 10. ZOOM CONTROLS FOR A4 PREVIEW
+    // -------------------------------------------------------------------------
+    function applyZoom(z) {
+      appState.zoom = Math.max(0.4, Math.min(1.2, z));
+      const canvas = document.getElementById('resume-a4-canvas');
+      const wrapper = document.getElementById('a4-scale-wrapper');
+      const label = document.getElementById('zoom-level-label');
+      if (canvas && wrapper) {
+        canvas.style.transform = `scale(${appState.zoom})`;
+        wrapper.style.width = `${794 * appState.zoom}px`;
+        wrapper.style.height = `${1123 * appState.zoom}px`;
+      }
+      if (label) {
+        label.textContent = `${Math.round(appState.zoom * 100)}%`;
+      }
+    }
+
+    function adjustZoom(delta) {
+      applyZoom(appState.zoom + delta);
+    }
+
+    function fitZoomToContainer() {
+      const container = document.getElementById('preview-scroll-container');
+      if (!container || container.clientWidth === 0) return;
+      const availableWidth = container.clientWidth - 64;
+      const idealZoom = Math.min(0.95, Math.max(0.42, availableWidth / 794));
+      applyZoom(idealZoom);
+    }
+
+    // -------------------------------------------------------------------------
+    // 11. ATS CHECKER & AI WRITING ASSISTANT
+    // -------------------------------------------------------------------------
+    function calculateATSScore(res) {
+      let score = 40;
+      const checks = [];
+
+      if (res.personal.fullName && res.personal.email && res.personal.phone) {
+        score += 15;
+        checks.push({ pass: true, text: 'Complete contact header (Name, Email, Phone)' });
+      } else {
+        checks.push({ pass: false, text: 'Missing essential contact details (Name, Email, or Phone)' });
+      }
+
+      if (res.summary && res.summary.length >= 80) {
+        score += 10;
+        checks.push({ pass: true, text: 'Strong professional summary present' });
+      } else {
+        checks.push({ pass: false, text: 'Add a 2–3 sentence professional summary' });
+      }
+
+      if (res.experience && res.experience.length > 0) {
+        score += 15;
+        const hasMetrics = res.experience.some(e => /\d+%|\d+\+|\$\d+/.test(e.bullets || ''));
+        if (hasMetrics) {
+          score += 10;
+          checks.push({ pass: true, text: 'Quantified impact metrics detected in experience' });
+        } else {
+          checks.push({ pass: false, text: 'Include numbers/percentages (e.g., "increased by 25%") in experience' });
+        }
+      } else {
+        checks.push({ pass: false, text: 'Add at least one work experience or internship entry' });
+      }
+
+      if (res.skills && res.skills.technical && res.skills.technical.split(',').length >= 4) {
+        score += 10;
+        checks.push({ pass: true, text: 'Keyword-rich technical skills list' });
+      } else {
+        checks.push({ pass: false, text: 'Add at least 4–6 relevant technical/domain keywords' });
+      }
+
+      return { score: Math.min(100, score), checks };
+    }
+
+    function updateATSBadge() {
+      const { score } = calculateATSScore(getActiveResume());
+      const badge = document.getElementById('toolbar-ats-score');
+      if (badge) badge.textContent = `${score}%`;
+    }
+
+    function openATSChecker() {
+      const res = getActiveResume();
+      const { score, checks } = calculateATSScore(res);
+      document.getElementById('ai-modal-title').textContent = `ATS Readiness Report — ${score}/100`;
+      document.getElementById('ai-modal-subtitle').textContent = 'Automated parser & recruiter scannability diagnostics';
+
+      document.getElementById('ai-modal-body').innerHTML = `
+        <div class="p-4 rounded-[12px] bg-[#F7F7F7] border border-neutral-200 flex items-center justify-between">
+          <div>
+            <p class="text-xs font-semibold text-neutral-500">Overall Compatibility</p>
+            <p class="font-display font-extrabold text-2xl text-[#111111] mt-0.5">${score >= 85 ? 'Interview Ready' : 'Needs Optimization'}</p>
+          </div>
+          <div class="w-14 h-14 rounded-full bg-[#111111] text-white flex items-center justify-center font-mono font-bold text-base">
+            ${score}%
+          </div>
+        </div>
+        <div class="space-y-2">
+          ${checks.map(c => `
+            <div class="flex items-start gap-2.5 p-3 rounded-[10px] border ${c.pass ? 'bg-emerald-50/50 border-emerald-200/70' : 'bg-amber-50/50 border-amber-200/70'}">
+              <i data-lucide="${c.pass ? 'check-circle-2' : 'alert-triangle'}" class="w-4 h-4 shrink-0 mt-0.5 ${c.pass ? 'text-emerald-600' : 'text-amber-600'}"></i>
+              <span class="text-xs text-neutral-800">${c.text}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      openAIModal();
+    }
+
+    function openAISummarySuggester() {
+      const res = getActiveResume();
+      const role = res.personal.jobTitle || 'Professional';
+      const skills = (res.skills.technical || 'modern tools and cross-functional collaboration').split(',').slice(0, 3).join(', ');
+
+      const suggestions = [
+        `Results-oriented ${role} with proven expertise in ${skills}. Adept at translating complex business requirements into scalable, user-centric solutions that drive measurable growth and operational efficiency.`,
+        `Detail-focused ${role} bringing strong analytical rigor and hands-on proficiency in ${skills}. Track record of delivering high-impact projects on schedule while collaborating seamlessly across engineering and product teams.`,
+        `Innovative ${role} passionate about building clean, reliable, and high-performing systems using ${skills}. Committed to continuous improvement, clear documentation, and measurable user outcomes.`
+      ];
+
+      document.getElementById('ai-modal-title').textContent = 'AI Professional Summary Suggestions';
+      document.getElementById('ai-modal-subtitle').textContent = `Tailored for ${role}`;
+
+      document.getElementById('ai-modal-body').innerHTML = `
+        <div class="space-y-3">
+          ${suggestions.map((text, i) => `
+            <div class="p-3.5 rounded-[12px] border border-neutral-200 hover:border-[#111111] transition space-y-2.5">
+              <p class="text-xs text-neutral-700 leading-relaxed">${text}</p>
+              <button onclick="applyAISummary(${i})" class="px-3 py-1.5 rounded-[8px] bg-[#111111] text-white text-[11px] font-semibold hover:bg-neutral-800 transition">
+                Use This Summary
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      window._aiSummaryOptions = suggestions;
+      openAIModal();
+    }
+
+    function applyAISummary(idx) {
+      if (window._aiSummaryOptions && window._aiSummaryOptions[idx]) {
+        updateSummary(window._aiSummaryOptions[idx]);
+        renderEditorForm();
+        closeAIModal();
+        showToast('Summary updated');
+      }
+    }
+
+    function openAIBulletImprover(expIdx) {
+      const exp = getActiveResume().experience[expIdx];
+      const role = exp.role || 'Specialist';
+      const examples = [
+        `• Spearheaded end-to-end delivery of core ${role} initiatives, improving workflow efficiency by 32% across cross-functional teams.\n• Collaborated with product and engineering stakeholders to define clear KPIs, reducing turnaround time by 2 weeks per quarter.\n• Standardized documentation and quality assurance checklists, lowering post-release defects by 40%.`,
+        `• Architected and executed scalable processes that increased customer satisfaction scores by 18% within 6 months.\n• Automated repetitive reporting pipelines, saving 8+ hours of manual team effort every week.\n• Mentored junior team members and led bi-weekly knowledge-sharing workshops.`
+      ];
+
+      document.getElementById('ai-modal-title').textContent = 'AI Achievement Bullet Enhancer';
+      document.getElementById('ai-modal-subtitle').textContent = 'Action-verb & metric-driven phrasing templates';
+
+      document.getElementById('ai-modal-body').innerHTML = `
+        <div class="space-y-3">
+          ${examples.map((text, i) => `
+            <div class="p-3.5 rounded-[12px] border border-neutral-200 hover:border-[#111111] transition space-y-2.5">
+              <pre class="whitespace-pre-wrap font-sans text-xs text-neutral-700 leading-relaxed">${text}</pre>
+              <button onclick="applyAIBullets(${expIdx}, ${i})" class="px-3 py-1.5 rounded-[8px] bg-[#111111] text-white text-[11px] font-semibold hover:bg-neutral-800 transition">
+                Insert Bullets
+              </button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      window._aiBulletOptions = examples;
+      openAIModal();
+    }
+
+    function applyAIBullets(expIdx, optIdx) {
+      if (window._aiBulletOptions && window._aiBulletOptions[optIdx]) {
+        getActiveResume().experience[expIdx].bullets = window._aiBulletOptions[optIdx];
+        commitChange(true);
+        closeAIModal();
+        showToast('Achievement bullets applied');
+      }
+    }
+
+    function openAIModal() {
+      const m = document.getElementById('ai-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      lucide.createIcons();
+    }
+    function closeAIModal() {
+      const m = document.getElementById('ai-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    // -------------------------------------------------------------------------
+    // 12. EXPORT & HIGH-RES A4 PDF GENERATION
+    // -------------------------------------------------------------------------
+    function renderExportPage() {
+      const res = getActiveResume();
+      const { score, checks } = calculateATSScore(res);
+      document.getElementById('export-doc-title').textContent = res.title || 'Untitled Resume';
+      document.getElementById('export-ats-badge').textContent = `ATS Score: ${score}/100`;
+
+      document.getElementById('export-checklist').innerHTML = checks.map(c => `
+        <div class="flex items-center gap-2 ${c.pass ? 'text-neutral-700' : 'text-amber-700'}">
+          <i data-lucide="${c.pass ? 'check' : 'alert-circle'}" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>${c.text}</span>
+        </div>
+      `).join('');
+
+      const clone = document.getElementById('export-preview-clone');
+      clone.innerHTML = generateResumeHTML(res);
+      lucide.createIcons();
+    }
+
+    function exportPDF() {
+      const res = getActiveResume();
+      if (!res.personal.fullName) {
+        showToast('Tip: Add your Full Name in Personal Info before exporting.', 'error');
+      }
+
+      showToast('Generating A4 PDF document...');
+
+      const prevScrollX = window.scrollX;
+      const prevScrollY = window.scrollY;
+
+      // Temporarily hide main app chrome so the A4 sheet sits naturally at (0,0) in normal document flow
+      const appNodes = Array.from(document.body.children).filter(
+        el => el.id !== 'toast-container' && el.tagName !== 'SCRIPT'
+      );
+      const prevDisplays = appNodes.map(el => el.style.display);
+      appNodes.forEach(el => { el.style.display = 'none'; });
+
+      const prevBodyBg = document.body.style.backgroundColor;
+      document.body.style.backgroundColor = '#FFFFFF';
+      window.scrollTo(0, 0);
+
+      // Standard static/relative block in normal document flow (avoids html2canvas position:fixed blank bug)
+      const tempContainer = document.createElement('div');
+      tempContainer.style.position = 'relative';
+      tempContainer.style.width = '794px';
+      tempContainer.style.minHeight = '1123px';
+      tempContainer.style.margin = '0';
+      tempContainer.style.padding = '0';
+      tempContainer.style.backgroundColor = '#FFFFFF';
+      tempContainer.style.color = '#111111';
+      tempContainer.innerHTML = generateResumeHTML(res);
+
+      document.body.insertBefore(tempContainer, document.body.firstChild);
+
+      const safeFilename = (res.personal.fullName || res.title || 'Resume')
+        .trim()
+        .replace(/[^a-zA-Z0-9_-]+/g, '_') + '_Resume.pdf';
+
+      const cleanup = () => {
+        if (tempContainer.parentNode) document.body.removeChild(tempContainer);
+        appNodes.forEach((el, i) => { el.style.display = prevDisplays[i]; });
+        document.body.style.backgroundColor = prevBodyBg;
+        window.scrollTo(prevScrollX, prevScrollY);
+      };
+
+      requestAnimationFrame(() => {
+        setTimeout(async () => {
+          try {
+            const JsPDFCtor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
+            if (typeof window.html2canvas === 'function' && JsPDFCtor) {
+              const canvas = await window.html2canvas(tempContainer, {
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                backgroundColor: '#FFFFFF',
+                width: 794,
+                height: Math.max(1123, tempContainer.scrollHeight),
+                windowWidth: 794,
+                scrollX: 0,
+                scrollY: 0,
+                x: 0,
+                y: 0
+              });
+
+              const imgData = canvas.toDataURL('image/jpeg', 0.98);
+              const pdf = new JsPDFCtor({
+                orientation: 'portrait',
+                unit: 'mm',
+                format: 'a4'
+              });
+
+              const pdfWidth = 210;
+              const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+              pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
+
+              // Trigger explicit blob download so sandboxed iframes & browsers save immediately
+              const pdfBlob = pdf.output('blob');
+              const blobUrl = URL.createObjectURL(pdfBlob);
+              const link = document.createElement('a');
+              link.href = blobUrl;
+              link.download = safeFilename;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
+
+              cleanup();
+              showToast('PDF downloaded successfully!');
+            } else {
+              cleanup();
+              showToast('PDF library still loading — please click Download PDF again.', 'error');
+            }
+          } catch (err) {
+            console.error('PDF export failed:', err);
+            cleanup();
+            showToast('Could not generate PDF: ' + (err.message || 'Unknown error'), 'error');
+          }
+        }, 180);
+      });
+    }
+
+    function exportSingleJSON() {
+      const res = getActiveResume();
+      downloadJSONFile(res, `${(res.title || 'resume').replace(/\s+/g, '_').toLowerCase()}.json`);
+      showToast('Resume JSON exported');
+    }
+
+    function exportAllResumesJSON() {
+      downloadJSONFile(appState.resumes, 'resume_builder_backup.json');
+      showToast('Full backup downloaded');
+    }
+
+    function downloadJSONFile(dataObj, filename) {
+      const blob = new Blob([JSON.stringify(dataObj, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importResumeJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (Array.isArray(parsed)) {
+            parsed.forEach(item => {
+              item.id = 'res_' + Date.now() + Math.random().toString(36).slice(2, 6);
+              appState.resumes.unshift(item);
+            });
+          } else if (parsed && parsed.personal) {
+            parsed.id = 'res_' + Date.now();
+            appState.resumes.unshift(parsed);
+          } else {
+            throw new Error('Invalid format');
+          }
+          persistResumes();
+          renderDashboard();
+          showToast('Resume JSON imported successfully');
+        } catch (err) {
+          showToast('Invalid JSON resume file', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // -------------------------------------------------------------------------
+    // 13. SETTINGS & UTILITIES
+    // -------------------------------------------------------------------------
+    function saveAppSettings() {
+      appState.settings.defaultTemplate = document.getElementById('setting-default-template').value;
+      appState.settings.defaultFont = document.getElementById('setting-default-font').value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(appState.settings));
+      showToast('Preferences saved');
+    }
+
+    function resetAllDataPrompt() {
+      openConfirm('Reset All Local Data?', 'This will erase all saved resumes and restore the default sample resume.', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(SETTINGS_KEY);
+        appState.resumes = [createSampleResume()];
+        appState.activeResumeId = appState.resumes[0].id;
+        persistResumes();
+        showToast('All data reset to defaults');
+        navigateTo('dashboard');
+      });
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-[11px] shadow-lg text-xs font-medium border fade-in ${
+        type === 'error'
+          ? 'bg-red-950 text-white border-red-800'
+          : 'bg-[#111111] text-white border-neutral-800'
+      }`;
+      toast.innerHTML = `
+        <i data-lucide="${type === 'error' ? 'alert-circle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i>
+        <span>${escapeHTML(message)}</span>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.2s ease';
+        setTimeout(() => toast.remove(), 200);
+      }, 3000);
+    }
+
+    function openConfirm(title, message, onConfirm) {
+      const modal = document.getElementById('confirm-modal');
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      const btnOk = document.getElementById('confirm-ok');
+      const btnCancel = document.getElementById('confirm-cancel');
+
+      const cleanup = () => {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      };
+
+      btnCancel.onclick = cleanup;
+      btnOk.onclick = () => {
+        cleanup();
+        onConfirm();
+      };
+      lucide.createIcons();
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return escapeHTML(str).replace(/'/g, '&#39;');
+    }
+
+    window.onload = initApp;
+  </script>
+</body>
+</html>
